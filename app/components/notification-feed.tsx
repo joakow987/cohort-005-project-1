@@ -421,6 +421,15 @@ function describeNotification(notification: FeedNotification): {
         icon: <Receipt />,
         url: notification.data.url,
       };
+    case "unclaimed-seats-lost": {
+      const { courseTitle, seatsLost } = notification.data;
+      return {
+        title: `${seatsLost} unclaimed ${seatsLost === 1 ? "Seat" : "Seats"} on ${courseTitle} ${seatsLost === 1 ? "was" : "were"} lost to a refund`,
+        body: "These Seats can no longer be claimed",
+        icon: <Receipt />,
+        url: notification.data.url,
+      };
+    }
   }
 }
 

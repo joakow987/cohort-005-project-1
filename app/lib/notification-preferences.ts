@@ -30,6 +30,7 @@ export const NOTIFICATION_KIND_CATEGORIES: Record<
   "refund-request-open": "openRefundRequests",
   "refund-approved": "refundRequestUpdates",
   "refund-declined": "refundRequestUpdates",
+  "unclaimed-seats-lost": "refundRequestUpdates",
 };
 
 export const NOTIFICATION_CHANNELS = ["feed"] as const;

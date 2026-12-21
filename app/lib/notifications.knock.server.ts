@@ -63,6 +63,10 @@ const WORKFLOWS: Record<
     key: "refund-declined",
     category: NOTIFICATION_KIND_CATEGORIES["refund-declined"],
   },
+  "unclaimed-seats-lost": {
+    key: "unclaimed-seats-lost",
+    category: "refundRequestUpdates",
+  },
 };
 
 /** Knock preference category key per Cadence Notification category. */

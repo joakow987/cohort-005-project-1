@@ -69,6 +69,14 @@ export const notificationDataSchemas = {
     decisionNote: z.string(),
     url: z.string(),
   }),
+  // A Team Licence's Unclaimed Seats lost to an approved Refund Request, to
+  // its Team Admin.
+  "unclaimed-seats-lost": z.object({
+    refundRequestId: z.number(),
+    courseTitle: z.string(),
+    seatsLost: z.number(),
+    url: z.string(),
+  }),
 };
 
 export type NotificationKind = keyof typeof notificationDataSchemas;

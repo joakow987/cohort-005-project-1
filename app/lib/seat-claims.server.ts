@@ -8,6 +8,7 @@ import {
   notifyInstructorOfEnrollment,
 } from "~/lib/enrollments.server";
 import { getSeatAvailability } from "~/lib/refunds.server";
+import type { Email } from "~/lib/mailer.server";
 import {
   sendSafely,
   findNotificationPerson,
@@ -32,7 +33,7 @@ export const SEAT_REFUNDED =
   "This Seat is no longer available. Ask the person who shared it with you.";
 
 export type ClaimSeatResult =
-  | { ok: true; seat: Seat; enrollment: Enrollment }
+  | { ok: true; seat: Seat; enrollment: Enrollment; email?: Email }
   | { ok: false; error: string };
 
 /**
@@ -55,11 +56,11 @@ export async function claimSeat(
     studentCountry,
     now
   );
-  if (result.ok) {
-    await notifyTeamAdmin(db, result.seat, notifications);
-    await notifyInstructorOfEnrollment(db, result.enrollment, notifications);
-  }
-  return result;
+  if (!result.ok) return result;
+
+  const email = await notifyTeamAdmin(db, result.seat, notifications);
+  await notifyInstructorOfEnrollment(db, result.enrollment, notifications);
+  return { ...result, email };
 }
 
 function claimSeatInTransaction(
@@ -127,12 +128,16 @@ function claimSeatInTransaction(
   });
 }
 
+/**
+ * Sends the Team Admin's Seat claim Notification and returns the email for
+ * the route to send, or undefined when there is no Team Admin to tell.
+ */
 async function notifyTeamAdmin(
   db: Db,
   seat: Seat,
   notifications: Notifications
-) {
-  if (seat.redeemedByUserId === null) return;
+): Promise<Email | undefined> {
+  if (seat.redeemedByUserId === null) return undefined;
 
   const purchase = db
     .select({ userId: purchases.userId })
@@ -146,8 +151,9 @@ async function notifyTeamAdmin(
     .get();
   const recipient = purchase && findNotificationPerson(db, purchase.userId);
   const actor = findNotificationPerson(db, seat.redeemedByUserId);
-  if (!recipient || !actor || !course) return;
+  if (!recipient || !actor || !course) return undefined;
 
+  const seatsLeft = countSeatsLeft(db, seat.purchaseId);
   await sendSafely(
     notifications,
     {
@@ -158,12 +164,25 @@ async function notifyTeamAdmin(
         seatId: seat.id,
         courseId: seat.courseId,
         courseTitle: course.title,
-        seatsLeft: countSeatsLeft(db, seat.purchaseId),
+        seatsLeft,
         url: "/team",
       },
     },
     `seat-claimed:${seat.id}`
   );
+
+  const seatWord = seatsLeft === 1 ? "Seat" : "Seats";
+  return {
+    to: recipient.email,
+    subject: `A Seat on ${course.title} was claimed`,
+    body: [
+      `Hi ${recipient.name},`,
+      "",
+      `${actor.name} claimed a Seat on your Team Licence for "${course.title}". ${seatsLeft} ${seatWord} left.`,
+      "",
+      "— The Cadence team",
+    ].join("\n"),
+  };
 }
 
 /** Seats on a Team Licence nobody has claimed and that weren't refunded. */
