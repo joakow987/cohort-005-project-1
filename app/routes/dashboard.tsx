@@ -1,5 +1,7 @@
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import type { Route } from "./+types/dashboard";
+import { FEED_VARIANTS, STUB_FEED } from "~/components/prototype/feed-look";
+import { PrototypeSwitcher } from "~/components/prototype/prototype-switcher";
 import { db } from "~/db";
 import {
   enrollments,
@@ -271,6 +273,12 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
   const { inProgressCourses, completedCourses } = loaderData;
   const totalCourses = inProgressCourses.length + completedCourses.length;
 
+  // PROTOTYPE: feed look variants, selected with ?variant=A|B|C (issue #5)
+  const [searchParams] = useSearchParams();
+  const variantKey = searchParams.get("variant") ?? "A";
+  const feedVariant = FEED_VARIANTS.find((v) => v.key === variantKey) ?? FEED_VARIANTS[0];
+  const FeedVariant = feedVariant.component;
+
   return (
     <div className="mx-auto max-w-7xl p-6 lg:p-8">
       {/* Breadcrumb */}
@@ -288,6 +296,12 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
           Track your learning progress
         </p>
       </div>
+
+      {/* PROTOTYPE: feed look (issue #5). Remove from main once a variant is chosen. */}
+      <section className="mb-8">
+        <FeedVariant items={STUB_FEED} />
+      </section>
+      <PrototypeSwitcher variants={FEED_VARIANTS.map((v) => ({ key: v.key, name: v.name }))} current={feedVariant.key} />
 
       {totalCourses === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
