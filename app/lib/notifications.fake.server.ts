@@ -1,5 +1,7 @@
 import {
+  DEFAULT_FEED_PREFERENCES,
   NOTIFICATION_CATEGORIES,
+  NOTIFICATION_KIND_CATEGORIES,
   type NotificationPreferences,
 } from "~/lib/notification-preferences";
 import type {
@@ -11,7 +13,8 @@ import type {
 // ─── In-memory Notifications adapter, for tests ───
 // Records every Notification sent, with its idempotency key, in `sent`.
 // `feedOf(userId)` is what that person's feed would show: what was sent to
-// them, minus anything archived. Every identified user is in `users`, and each
+// them, minus anything archived. Like Knock, a Notification whose category
+// is switched off for its recipient never reaches their feed. Every identified user is in `users`, and each
 // user's preference set in `preferences` (each write merges in, like the Knock
 // adapter). `failWith(error)` makes every later call throw, to test that
 // services tolerate a failing port.
@@ -45,6 +48,10 @@ export function fakeNotifications(): FakeNotifications {
     },
     async send(notification, idempotencyKey) {
       if (failure) throw failure;
+      const category = NOTIFICATION_KIND_CATEGORIES[notification.kind];
+      const stored = preferences.get(notification.recipient.id);
+      const feed = stored?.[category]?.feed ?? DEFAULT_FEED_PREFERENCES[category];
+      if (!feed) return;
       sent.push({ ...notification, idempotencyKey });
     },
     async feedCredentials() {

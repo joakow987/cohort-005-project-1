@@ -7,6 +7,7 @@ import type { NotificationKind } from "~/lib/notification-feed";
 import {
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_CHANNELS,
+  NOTIFICATION_KIND_CATEGORIES,
   type NotificationCategory,
   type NotificationChannel,
   type NotificationPreferences,
@@ -32,29 +33,35 @@ const WORKFLOWS: Record<
 > = {
   "discussion-reply": {
     key: "discussion-reply",
-    category: "discussionReplies",
+    category: NOTIFICATION_KIND_CATEGORIES["discussion-reply"],
   },
   "discussion-question": {
     key: "discussion-question",
-    category: "discussionQuestions",
+    category: NOTIFICATION_KIND_CATEGORIES["discussion-question"],
   },
-  "seat-claimed": { key: "seat-claimed", category: "seatClaims" },
-  "new-enrollment": { key: "new-enrollment", category: "enrollments" },
+  "seat-claimed": {
+    key: "seat-claimed",
+    category: NOTIFICATION_KIND_CATEGORIES["seat-claimed"],
+  },
+  "new-enrollment": {
+    key: "new-enrollment",
+    category: NOTIFICATION_KIND_CATEGORIES["new-enrollment"],
+  },
   "refund-requested": {
     key: "refund-requested",
-    category: "refundRequestUpdates",
+    category: NOTIFICATION_KIND_CATEGORIES["refund-requested"],
   },
   "refund-request-open": {
     key: "refund-request-open",
-    category: "openRefundRequests",
+    category: NOTIFICATION_KIND_CATEGORIES["refund-request-open"],
   },
   "refund-approved": {
     key: "refund-approved",
-    category: "refundRequestUpdates",
+    category: NOTIFICATION_KIND_CATEGORIES["refund-approved"],
   },
   "refund-declined": {
     key: "refund-declined",
-    category: "refundRequestUpdates",
+    category: NOTIFICATION_KIND_CATEGORIES["refund-declined"],
   },
 };
 
@@ -66,6 +73,7 @@ const CATEGORY_KEYS: Record<NotificationCategory, string> = {
   discussionQuestions: "discussion-questions",
   openRefundRequests: "open-refund-requests",
   discussionReplies: "discussion-replies",
+  instructorNewEnrollments: "instructor-new-enrollments",
 };
 
 /** Each Knock workflow key with its category key, for pushing workflows. */

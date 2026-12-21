@@ -1,7 +1,7 @@
 import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import { eq } from "drizzle-orm";
 import * as schema from "~/db/schema";
-import { coupons, courses, purchases, UserRole, users } from "~/db/schema";
+import { courses, users } from "~/db/schema";
 import {
   DEFAULT_FEED_PREFERENCES,
   NOTIFICATION_CATEGORIES,
@@ -107,47 +107,21 @@ export async function setFeedPreference(
 type Db = BetterSQLite3Database<typeof schema>;
 
 /**
- * The categories whose switch the person sees on /settings, in display
- * order. It depends on what they are or have: a Purchase, a Team Licence,
- * a course they own, being a Platform Admin. Hidden categories keep their
- * default.
+ * The switches the person sees on /settings, in display order. Everyone sees
+ * the six shared switches; someone who owns a course also sees the Instructor
+ * new-Enrollment switch.
  */
 export function visibleNotificationCategories(
   db: Db,
   userId: number
 ): NotificationCategory[] {
-  const user = db
-    .select({ role: users.role })
-    .from(users)
-    .where(eq(users.id, userId))
-    .get();
-  if (!user) return [];
-
-  const hasPurchase = !!db
-    .select({ id: purchases.id })
-    .from(purchases)
-    .where(eq(purchases.userId, userId))
-    .get();
-  const isTeamAdmin = !!db
-    .select({ id: coupons.id })
-    .from(coupons)
-    .innerJoin(purchases, eq(coupons.purchaseId, purchases.id))
-    .where(eq(purchases.userId, userId))
-    .get();
   const ownsCourse = !!db
     .select({ id: courses.id })
     .from(courses)
     .where(eq(courses.instructorId, userId))
     .get();
-  const isPlatformAdmin = user.role === UserRole.Admin;
 
-  const shown: Record<NotificationCategory, boolean> = {
-    refundRequestUpdates: hasPurchase,
-    seatClaims: isTeamAdmin,
-    enrollments: ownsCourse,
-    discussionQuestions: ownsCourse,
-    openRefundRequests: isPlatformAdmin,
-    discussionReplies: true,
-  };
-  return NOTIFICATION_CATEGORIES.filter((category) => shown[category]);
+  return NOTIFICATION_CATEGORIES.filter(
+    (category) => category !== "instructorNewEnrollments" || ownsCourse
+  );
 }
