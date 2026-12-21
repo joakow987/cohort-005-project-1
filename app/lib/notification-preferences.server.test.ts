@@ -63,7 +63,8 @@ describe("syncing a user", () => {
       openRefundRequests: { feed: true },
       discussionReplies: { feed: true },
       instructorNewEnrollments: { feed: false },
-    });
+    enrollmentLapses: { feed: true },
+  });
   });
 
   it("writes the default preferences for a user whose set is empty", async () => {
@@ -154,7 +155,8 @@ describe("changing a feed preference", () => {
       openRefundRequests: { feed: true },
       discussionReplies: { feed: true },
       instructorNewEnrollments: { feed: false },
-    });
+    enrollmentLapses: { feed: true },
+  });
   });
 
   it("starts from the defaults when the user's set is empty", async () => {
@@ -170,7 +172,8 @@ describe("changing a feed preference", () => {
       openRefundRequests: { feed: true },
       discussionReplies: { feed: true },
       instructorNewEnrollments: { feed: false },
-    });
+    enrollmentLapses: { feed: true },
+  });
   });
 
   it("is read back as each category's feed switch, with defaults for missing ones", async () => {
@@ -186,12 +189,13 @@ describe("changing a feed preference", () => {
       openRefundRequests: true,
       discussionReplies: false,
       instructorNewEnrollments: false,
+      enrollmentLapses: true,
     });
   });
 });
 
 describe("which switches a person sees", () => {
-  const SIX = [
+  const SHARED_SWITCHES = [
     "refundRequestUpdates",
     "seatClaims",
     "enrollments",
@@ -208,26 +212,27 @@ describe("which switches a person sees", () => {
       .get();
   }
 
-  it("shows any signed-in person the six switches", () => {
-    expect(visibleNotificationCategories(db, base.user.id)).toEqual(SIX);
+  it("shows any signed-in person the shared switches", () => {
+    expect(visibleNotificationCategories(db, base.user.id)).toEqual(SHARED_SWITCHES);
   });
 
-  it("shows a Platform Admin the same six switches", () => {
+  it("shows a Platform Admin the same shared switches", () => {
     const admin = addUser("Alex", schema.UserRole.Admin);
 
-    expect(visibleNotificationCategories(db, admin.id)).toEqual(SIX);
+    expect(visibleNotificationCategories(db, admin.id)).toEqual(SHARED_SWITCHES);
   });
 
-  it("adds the Instructor new-Enrollment switch for someone who owns a course", () => {
+  it("adds the Instructor switches for someone who owns a course", () => {
     expect(visibleNotificationCategories(db, base.instructor.id)).toEqual([
-      ...SIX,
+      ...SHARED_SWITCHES,
       "instructorNewEnrollments",
+      "enrollmentLapses",
     ]);
   });
 
-  it("leaves the Instructor new-Enrollment switch off someone who owns no course", () => {
+  it("leaves the Instructor switches off someone who owns no course", () => {
     const instructor = addUser("Ines", schema.UserRole.Instructor);
 
-    expect(visibleNotificationCategories(db, instructor.id)).toEqual(SIX);
+    expect(visibleNotificationCategories(db, instructor.id)).toEqual(SHARED_SWITCHES);
   });
 });

@@ -711,6 +711,18 @@ describe("the Refund Request Notifications", () => {
     expect(emailsIn(decided)).toHaveLength(1);
   });
 
+  it("names the approving Platform Admin as the actor of the Unclaimed Seats lost Notification", async () => {
+    const priya = addStudent("Priya");
+    const { purchase } = buySeats(priya.id, 3);
+    const id = await raise(purchase.id, priya.id);
+
+    await approveRefundRequest(db, id, platformAdmin.id, null, NOW, notifications);
+
+    expect(sentOf("unclaimed-seats-lost")).toMatchObject([
+      { actor: { id: platformAdmin.id } },
+    ]);
+  });
+
   it("still raises and decides Refund Requests, with their emails, when Knock is down", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     notifications.failWith(new Error("Knock is down"));
@@ -765,6 +777,21 @@ describe("ending an Enrollment on approval", () => {
     ]);
   });
 
+  it("names the approving Platform Admin as the actor of the Enrollment ended Notification", async () => {
+    const purchase = buyForSelf(base.user.id);
+    const id = await raise(purchase.id, base.user.id);
+    // Enrollments is off by default (#11), so the Student has opted in.
+    await notifications.mergePreferences(base.user.id, {
+      enrollments: { feed: true },
+    });
+
+    await approveRefundRequest(db, id, platformAdmin.id, null, NOW, notifications);
+
+    expect(notifications.sent.filter((n) => n.kind === "enrollment-ended")).toMatchObject([
+      { actor: { id: platformAdmin.id } },
+    ]);
+  });
+
   it("sends the buyer exactly one email when the approval ends their Enrollment, saying it has ended", async () => {
     const purchase = buyForSelf(base.user.id);
     const id = await raise(purchase.id, base.user.id);
@@ -800,10 +827,6 @@ describe("ending an Enrollment on approval", () => {
 
   it("tells the Instructor the Student lapsed when they keep progress", async () => {
     const purchase = buyForSelf(base.user.id);
-    // The new-Enrollment switch starts off, so the Instructor has opted in.
-    await notifications.mergePreferences(base.instructor.id, {
-      instructorNewEnrollments: { feed: true },
-    });
     db.insert(schema.lessonProgress)
       .values({
         userId: base.user.id,
@@ -828,6 +851,46 @@ describe("ending an Enrollment on approval", () => {
         },
       }),
     ]);
+  });
+
+  it("tells the Instructor of a lapse by default, and switching off new-Enrollment does not silence it", async () => {
+    const purchase = buyForSelf(base.user.id);
+    await notifications.mergePreferences(base.instructor.id, {
+      instructorNewEnrollments: { feed: false },
+    });
+    db.insert(schema.lessonProgress)
+      .values({
+        userId: base.user.id,
+        lessonId: lessonIds[0],
+        status: LessonProgressStatus.Completed,
+      })
+      .run();
+    const id = await raise(purchase.id, base.user.id);
+
+    await approveRefundRequest(db, id, platformAdmin.id, null, NOW, notifications);
+
+    expect(
+      notifications.feedOf(base.instructor.id).map((n) => n.kind)
+    ).toEqual(["enrollment-lapsed"]);
+  });
+
+  it("stops the lapse Notification when the Instructor switches off its own lapse switch", async () => {
+    const purchase = buyForSelf(base.user.id);
+    await notifications.mergePreferences(base.instructor.id, {
+      enrollmentLapses: { feed: false },
+    });
+    db.insert(schema.lessonProgress)
+      .values({
+        userId: base.user.id,
+        lessonId: lessonIds[0],
+        status: LessonProgressStatus.Completed,
+      })
+      .run();
+    const id = await raise(purchase.id, base.user.id);
+
+    await approveRefundRequest(db, id, platformAdmin.id, null, NOW, notifications);
+
+    expect(notifications.feedOf(base.instructor.id)).toEqual([]);
   });
 
   it("does not tell the Instructor anyone lapsed when the Student had no progress", async () => {

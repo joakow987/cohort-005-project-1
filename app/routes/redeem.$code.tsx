@@ -130,7 +130,7 @@ export async function action({ params, request }: Route.ActionArgs) {
     return data({ error: result.error }, { status: 400 });
   }
 
-  if (result.email) await sendEmailSafely(result.email);
+  if (result.teamAdminEmail) await sendEmailSafely(result.teamAdminEmail);
   await sendEmailSafely(result.enrollmentEmail);
 
   const course = getCourseById(result.enrollment.courseId);

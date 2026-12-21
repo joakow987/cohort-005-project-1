@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { RouterContextProvider } from "react-router";
 import { fakeNotifications, type FakeNotifications } from "~/lib/notifications.fake.server";
 import { setCurrentUserId } from "~/lib/session";
 
@@ -22,13 +23,21 @@ async function callAs(userId: number | null) {
     );
     headers.set("Cookie", setCookie.split(";")[0]);
   }
+  const url = new URL("http://localhost/api/notification-feed-token");
   return loader({
-    request: new Request("http://localhost/api/notification-feed-token", {
-      headers,
-    }),
+    request: new Request(url, { headers }),
+    url,
+    pattern: "/api/notification-feed-token",
     params: {},
-    context: {},
-  } as never);
+    context: new RouterContextProvider(),
+  });
+}
+
+/** Whether a thrown `data(...)` carries its response status in `init`. */
+function hasInitStatus(error: object): error is { init: { status: number } } {
+  if (!("init" in error)) return false;
+  const init = error.init;
+  return typeof init === "object" && init !== null && "status" in init && typeof init.status === "number";
 }
 
 /** The thrown response from the loader, or fails if it returned normally. */
@@ -37,8 +46,8 @@ async function thrownStatus(promise: Promise<unknown>): Promise<number> {
     await promise;
   } catch (error) {
     if (error instanceof Response) return error.status;
-    if (typeof error === "object" && error !== null && "init" in error) {
-      return (error as { init: { status: number } }).init.status;
+    if (typeof error === "object" && error !== null && hasInitStatus(error)) {
+      return error.init.status;
     }
     throw error;
   }

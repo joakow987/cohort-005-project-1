@@ -5,7 +5,7 @@ import { courses, enrollments, users } from "~/db/schema";
 import {
   sendSafely,
   findNotificationPerson,
-  toNotificationPerson,
+  type NotificationPerson,
   type Notifications,
 } from "~/lib/notifications.server";
 import type { Email } from "~/lib/mailer.server";
@@ -24,6 +24,9 @@ type Queryable = Db | Tx;
 
 type Enrollment = typeof enrollments.$inferSelect;
 
+/** The course an Enrollment is on, as the Enrollment notifications name it. */
+export type EnrollmentCourse = { id: number; title: string; slug: string };
+
 /** Whether the Student has an Enrollment on the course right now. */
 export function isEnrolled(
   db: Queryable,
@@ -40,7 +43,12 @@ export function isEnrolled(
 }
 
 export type EnrollResult =
-  | { ok: true; enrollment: Enrollment; email: Email }
+  | {
+      ok: true;
+      enrollment: Enrollment;
+      course: EnrollmentCourse;
+      email: Email;
+    }
   | { ok: false; error: string };
 
 /**
@@ -58,7 +66,12 @@ export async function enrollStudent(
 ): Promise<EnrollResult> {
   const result = enrollStudentInTransaction(db, studentId, courseId, now);
   if (result.ok) {
-    await notifyStudentOfGrantedEnrollment(db, result.enrollment, notifications);
+    await notifyStudentOfGrantedEnrollment(
+      db,
+      result.enrollment,
+      result.course,
+      notifications
+    );
     await notifyInstructorOfEnrollment(db, result.enrollment, notifications);
   }
   return result;
@@ -81,12 +94,21 @@ export function enrollStudentInTransaction(
   }
 
   const course = db
-    .select({ id: courses.id, title: courses.title })
+    .select({ id: courses.id, title: courses.title, slug: courses.slug })
     .from(courses)
     .where(eq(courses.id, courseId))
     .get();
   if (!course) {
     return { ok: false, error: "Course not found" };
+  }
+
+  const student = db
+    .select({ email: users.email })
+    .from(users)
+    .where(eq(users.id, studentId))
+    .get();
+  if (!student) {
+    return { ok: false, error: "Student not found" };
   }
 
   const enrollment = db
@@ -95,17 +117,12 @@ export function enrollStudentInTransaction(
     .returning()
     .get();
 
-  const student = db
-    .select({ email: users.email })
-    .from(users)
-    .where(eq(users.id, studentId))
-    .get();
-
   return {
     ok: true,
     enrollment,
+    course,
     email: {
-      to: student?.email ?? "",
+      to: student.email,
       subject: `You're enrolled in ${course.title}`,
       body: [
         "Hi there,",
@@ -119,32 +136,51 @@ export function enrollStudentInTransaction(
 }
 
 /**
+ * Sends one of the Student's own Enrollment Notifications (granted or ended),
+ * naming the course and linking to it. `actor` is who caused it, when someone
+ * did (the Platform Admin who approved a Refund Request).
+ */
+export async function sendStudentEnrollmentNotification(
+  notifications: Notifications,
+  kind: "enrollment-granted" | "enrollment-ended",
+  recipient: NotificationPerson,
+  course: EnrollmentCourse,
+  idempotencyKey: string,
+  actor?: NotificationPerson
+) {
+  await sendSafely(
+    notifications,
+    {
+      kind,
+      recipient,
+      actor,
+      data: {
+        courseId: course.id,
+        courseTitle: course.title,
+        url: `/courses/${course.slug}`,
+      },
+    },
+    idempotencyKey
+  );
+}
+
+/**
  * Sends the Student their Enrollment-granted Notification, naming the course.
  */
 export async function notifyStudentOfGrantedEnrollment(
   db: Db,
   enrollment: Enrollment,
+  course: EnrollmentCourse,
   notifications: Notifications
 ) {
-  const course = db
-    .select({ title: courses.title, slug: courses.slug })
-    .from(courses)
-    .where(eq(courses.id, enrollment.courseId))
-    .get();
   const recipient = findNotificationPerson(db, enrollment.userId);
-  if (!course || !recipient) return;
+  if (!recipient) return;
 
-  await sendSafely(
+  await sendStudentEnrollmentNotification(
     notifications,
-    {
-      kind: "enrollment-granted",
-      recipient: toNotificationPerson(recipient),
-      data: {
-        courseId: enrollment.courseId,
-        courseTitle: course.title,
-        url: `/courses/${course.slug}`,
-      },
-    },
+    "enrollment-granted",
+    recipient,
+    course,
     `enrollment-granted:${enrollment.id}`
   );
 }

@@ -47,6 +47,14 @@ describe("enrolling a Student", () => {
     });
   });
 
+  it("sends no email and enrols no one when the Student does not exist", async () => {
+    const mailed = await enrollStudent(db, 9999, base.course.id, NOW, notifications);
+
+    expect(mailed).toEqual({ ok: false, error: "Student not found" });
+    expect(db.select().from(schema.enrollments).all()).toEqual([]);
+    expect(notifications.sent).toEqual([]);
+  });
+
   it("refuses a course that does not exist", async () => {
     expect(
       await enrollStudent(db, base.user.id, 9999, NOW, notifications)
