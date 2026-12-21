@@ -131,12 +131,6 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   await sendEmailSafely(result.email);
-  if (result.enrollmentEmail) {
-    await sendEmailSafely(result.enrollmentEmail);
-  }
-  if (result.unclaimedSeatsEmail) {
-    await sendEmailSafely(result.unclaimedSeatsEmail);
-  }
 
   return {
     success: true,

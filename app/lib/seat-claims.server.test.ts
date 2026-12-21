@@ -323,6 +323,10 @@ describe("the Seat claim Notification", () => {
 
 describe("the new Enrollment Notification from a Seat claim", () => {
   it("tells the course's Instructor that the Student enrolled", async () => {
+    // The new-Enrollment switch starts off, so the Instructor has opted in.
+    await notifications.mergePreferences(base.instructor.id, {
+      instructorNewEnrollments: { feed: true },
+    });
     const { seats } = buySeats(1);
 
     const result = await claimSeat(

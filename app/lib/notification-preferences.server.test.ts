@@ -52,7 +52,7 @@ describe("syncing a user", () => {
     });
   });
 
-  it("writes the default preferences for a user with none: Enrollments off, everything else on", async () => {
+  it("writes the default preferences for a user with none: Enrollments and the new-Enrollment switch off, everything else on", async () => {
     await syncUser(notifications, person(base.user));
 
     expect(notifications.preferences.get(base.user.id)).toEqual({
@@ -62,7 +62,7 @@ describe("syncing a user", () => {
       discussionQuestions: { feed: true },
       openRefundRequests: { feed: true },
       discussionReplies: { feed: true },
-      instructorNewEnrollments: { feed: true },
+      instructorNewEnrollments: { feed: false },
     });
   });
 
@@ -153,7 +153,7 @@ describe("changing a feed preference", () => {
       discussionQuestions: { feed: true },
       openRefundRequests: { feed: true },
       discussionReplies: { feed: true },
-      instructorNewEnrollments: { feed: true },
+      instructorNewEnrollments: { feed: false },
     });
   });
 
@@ -169,7 +169,7 @@ describe("changing a feed preference", () => {
       discussionQuestions: { feed: true },
       openRefundRequests: { feed: true },
       discussionReplies: { feed: true },
-      instructorNewEnrollments: { feed: true },
+      instructorNewEnrollments: { feed: false },
     });
   });
 
@@ -185,7 +185,7 @@ describe("changing a feed preference", () => {
       discussionQuestions: true,
       openRefundRequests: true,
       discussionReplies: false,
-      instructorNewEnrollments: true,
+      instructorNewEnrollments: false,
     });
   });
 });

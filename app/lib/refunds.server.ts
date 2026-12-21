@@ -630,9 +630,7 @@ export type DecisionResult =
   | {
       ok: true;
       email: Email;
-      enrollmentEmail?: Email;
       endedEnrollment?: EndedEnrollment;
-      unclaimedSeatsEmail?: Email;
     }
   | Failure;
 
@@ -756,15 +754,11 @@ export async function approveRefundRequest(
 
     return {
       ok: true,
-      email: buildDecisionEmail(tx, purchase, RefundStatus.Approved, note),
-      enrollmentEmail: endedEnrollment
-        ? buildEnrollmentEndedEmail(tx, purchase)
-        : undefined,
+      email: buildDecisionEmail(tx, purchase, RefundStatus.Approved, note, {
+        enrollmentEnded: !!endedEnrollment,
+        seatsLost,
+      }),
       endedEnrollment,
-      unclaimedSeatsEmail:
-        seatsLost > 0
-          ? buildUnclaimedSeatsEmail(tx, purchase, seatsLost)
-          : undefined,
     };
   });
 
@@ -786,30 +780,6 @@ function hasLessonProgress(tx: Queryable, userId: number, courseId: number) {
     .innerJoin(modules, eq(modules.id, lessons.moduleId))
     .where(and(eq(lessonProgress.userId, userId), eq(modules.courseId, courseId)))
     .get();
-}
-
-/** The email the Student gets when their Enrollment ends. */
-function buildEnrollmentEndedEmail(db: Queryable, purchase: Purchase): Email {
-  const buyer = db.select().from(users).where(eq(users.id, purchase.userId)).get();
-  const course = db
-    .select()
-    .from(courses)
-    .where(eq(courses.id, purchase.courseId))
-    .get();
-  const courseTitle = course?.title ?? "your course";
-
-  return {
-    to: buyer?.email ?? "",
-    subject: `Your Enrollment in ${courseTitle} has ended`,
-    body: [
-      `Hi ${buyer?.name ?? "there"},`,
-      "",
-      `Your Enrollment in "${courseTitle}" has ended, because your refund request for it was approved.`,
-      "Your progress on the course is kept.",
-      "",
-      "— The Cadence team",
-    ].join("\n"),
-  };
 }
 
 /**
@@ -864,45 +834,20 @@ export async function declineRefundRequest(
   return result;
 }
 
-/** The email a Team Admin gets when an approved refund loses Unclaimed Seats. */
-function buildUnclaimedSeatsEmail(
-  db: Queryable,
-  purchase: Purchase,
-  seatsLost: number
-): Email {
-  const buyer = db
-    .select()
-    .from(users)
-    .where(eq(users.id, purchase.userId))
-    .get();
-  const course = db
-    .select()
-    .from(courses)
-    .where(eq(courses.id, purchase.courseId))
-    .get();
+/**
+ * What an approval did beyond refunding the money, so the one email the buyer
+ * gets says it too: whether their Enrollment ended, and how many Unclaimed
+ * Seats were lost.
+ */
+type ApprovalConsequences = { enrollmentEnded: boolean; seatsLost: number };
 
-  const courseTitle = course?.title ?? "your course";
-  const seatWord = seatsLost === 1 ? "Seat" : "Seats";
-
-  return {
-    to: buyer?.email ?? "",
-    subject: `Unclaimed ${seatWord} refunded — ${courseTitle}`,
-    body: [
-      `Hi ${buyer?.name ?? "there"},`,
-      "",
-      `The refund for your Team Licence on "${courseTitle}" was approved, so ${seatsLost} unclaimed ${seatWord.toLowerCase()} on it ${seatsLost === 1 ? "has" : "have"} been removed and can no longer be claimed.`,
-      "",
-      "— The Cadence team",
-    ].join("\n"),
-  };
-}
-
-/** The email the buyer gets once their Refund Request is decided. */
+/** The one email the buyer gets once their Refund Request is decided. */
 function buildDecisionEmail(
   db: Queryable,
   purchase: Purchase,
   decision: RefundStatus.Approved | RefundStatus.Declined,
-  note: string | null
+  note: string | null,
+  consequences: ApprovalConsequences = { enrollmentEnded: false, seatsLost: 0 }
 ): Email {
   const buyer = db
     .select()
@@ -917,12 +862,26 @@ function buildDecisionEmail(
 
   const courseTitle = course?.title ?? "your course";
   const noteLines = note ? ["", note] : [];
+  const seatWord = consequences.seatsLost === 1 ? "Seat" : "Seats";
 
   const middle =
     decision === RefundStatus.Approved
       ? [
           `We have approved your refund request for "${courseTitle}".`,
           `${formatPrice(purchase.amountPaid)}, the full amount you paid, is on its way back to you.`,
+          ...(consequences.enrollmentEnded
+            ? [
+                "",
+                `Your Enrollment in "${courseTitle}" has ended, because your refund request for it was approved.`,
+                "Your progress on the course is kept.",
+              ]
+            : []),
+          ...(consequences.seatsLost > 0
+            ? [
+                "",
+                `The refund for your Team Licence on "${courseTitle}" was approved, so ${consequences.seatsLost} unclaimed ${seatWord.toLowerCase()} on it ${consequences.seatsLost === 1 ? "has" : "have"} been removed and can no longer be claimed.`,
+              ]
+            : []),
           ...noteLines,
         ]
       : [

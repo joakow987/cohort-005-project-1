@@ -151,7 +151,7 @@ export async function notifyStudentOfGrantedEnrollment(
 
 /**
  * Sends the new Enrollment Notification to the course's Instructor. Their
- * new-Enrollment switch is on by default; Knock applies it.
+ * new-Enrollment switch is off by default, so they opt in; Knock applies it.
  */
 export async function notifyInstructorOfEnrollment(
   db: Db,
