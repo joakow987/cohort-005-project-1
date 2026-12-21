@@ -578,7 +578,7 @@ describe("the Refund Request Notifications", () => {
         courseTitle: "Test Course",
         amount: "$79.00",
         reason: "It was not what I expected.",
-        url: "/admin/refunds",
+        url: `/admin/refunds#refund-request-${id}`,
       },
     });
   });

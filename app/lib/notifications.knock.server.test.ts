@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   fromKnockPreferenceSet,
+  KNOCK_WORKFLOWS,
   mergeIntoKnockPreferenceSet,
 } from "./notifications.knock.server";
 
@@ -92,6 +93,18 @@ describe("changing a Knock preference set", () => {
           },
         },
       },
+    });
+  });
+});
+
+describe("the Knock workflow for each Notification", () => {
+  it("files the new Enrollment under the Instructor's own switch, not Enrollments", () => {
+    expect(
+      KNOCK_WORKFLOWS.find((w) => w.kind === "new-enrollment")
+    ).toEqual({
+      kind: "new-enrollment",
+      key: "new-enrollment",
+      categoryKey: "instructor-new-enrollments",
     });
   });
 });

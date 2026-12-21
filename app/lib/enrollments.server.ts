@@ -94,7 +94,7 @@ export function enrollStudentInTransaction(
 
 /**
  * Sends the new Enrollment Notification to the course's Instructor. Their
- * Enrollments preference is off until they opt in; Knock applies it.
+ * new-Enrollment switch is on by default; Knock applies it.
  */
 export async function notifyInstructorOfEnrollment(
   db: Db,

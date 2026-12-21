@@ -125,6 +125,22 @@ describe("enrolling a Student", () => {
 });
 
 describe("the new Enrollment Notification", () => {
+  it("reaches the Instructor by default, even though the Enrollments switch is off", async () => {
+    await enrollStudent(db, base.user.id, base.course.id, NOW, notifications);
+
+    expect(notifications.feedOf(base.instructor.id)).toHaveLength(1);
+  });
+
+  it("does not reach an Instructor who has switched the new-Enrollment switch off", async () => {
+    await notifications.mergePreferences(base.instructor.id, {
+      instructorNewEnrollments: { feed: false },
+    });
+
+    await enrollStudent(db, base.user.id, base.course.id, NOW, notifications);
+
+    expect(notifications.feedOf(base.instructor.id)).toEqual([]);
+  });
+
   it("tells the course's Instructor which Student enrolled on which course", async () => {
     const result = await enrollStudent(
       db,
