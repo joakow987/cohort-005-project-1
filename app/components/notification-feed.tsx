@@ -31,9 +31,8 @@ import {
 } from "~/lib/notification-feed";
 
 // ─── Notification Feed ───
-// The bell in the sidebar header and its popover (variant A2 from
-// prototype/notification-feed). Everything here talks to the NotificationFeed
-// port, never to Knock.
+// The bell in the sidebar header and its popover. Everything here talks to the
+// NotificationFeed port, never to Knock.
 
 const FeedContext = createContext<NotificationFeed>(emptyNotificationFeed());
 
