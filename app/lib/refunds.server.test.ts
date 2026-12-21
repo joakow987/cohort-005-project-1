@@ -128,6 +128,13 @@ function claimSeat(seatId: number, userId: number) {
     .run();
 }
 
+/** Every email-shaped value in a decision result: each one is an email to send. */
+function emailsIn(result: object) {
+  return Object.values(result).filter(
+    (value) => typeof value === "object" && value !== null && "subject" in value
+  );
+}
+
 function isEnrolled(userId: number) {
   return !!db
     .select()
@@ -686,7 +693,7 @@ describe("the Refund Request Notifications", () => {
     ]);
   });
 
-  it("sends the Team Admin one email for the lost Unclaimed Seats, apart from the decision email", async () => {
+  it("sends the Team Admin exactly one email when the approval loses Unclaimed Seats", async () => {
     const priya = addStudent("Priya");
     const { purchase } = buySeats(priya.id, 3);
     const id = await raise(purchase.id, priya.id);
@@ -695,13 +702,13 @@ describe("the Refund Request Notifications", () => {
 
     expect(decided).toMatchObject({
       ok: true,
-      email: { to: "priya@example.com", subject: "Refund approved — Test Course" },
-      unclaimedSeatsEmail: {
+      email: {
         to: "priya@example.com",
-        subject: expect.stringContaining("Test Course"),
-        body: expect.stringContaining("3"),
+        subject: "Refund approved — Test Course",
+        body: expect.stringContaining("3 unclaimed seats"),
       },
     });
+    expect(emailsIn(decided)).toHaveLength(1);
   });
 
   it("still raises and decides Refund Requests, with their emails, when Knock is down", async () => {
@@ -758,21 +765,45 @@ describe("ending an Enrollment on approval", () => {
     ]);
   });
 
-  it("emails the buyer once that their Enrollment has ended", async () => {
+  it("sends the buyer exactly one email when the approval ends their Enrollment, saying it has ended", async () => {
     const purchase = buyForSelf(base.user.id);
     const id = await raise(purchase.id, base.user.id);
 
     const result = await approveRefundRequest(db, id, platformAdmin.id, null, NOW, notifications);
 
     if (!result.ok) throw new Error(result.error);
-    expect(result.enrollmentEmail?.to).toBe("test@example.com");
-    expect(result.enrollmentEmail?.subject).toBe(
-      "Your Enrollment in Test Course has ended"
-    );
+    expect(result.email.to).toBe("test@example.com");
+    expect(result.email.body).toContain("Your Enrollment in \"Test Course\" has ended");
+    expect(emailsIn(result)).toHaveLength(1);
+  });
+
+  it("sends the buyer exactly one email on approval, whether or not it ends an Enrollment", async () => {
+    const purchase = buyForSelf(base.user.id);
+    const id = await raise(purchase.id, base.user.id);
+    // Enrollments is off by default (#11), so the Student has opted in.
+    await notifications.mergePreferences(base.user.id, {
+      enrollments: { feed: true },
+    });
+    db.insert(schema.lessonProgress)
+      .values({
+        userId: base.user.id,
+        lessonId: lessonIds[0],
+        status: LessonProgressStatus.Completed,
+      })
+      .run();
+
+    const result = await approveRefundRequest(db, id, platformAdmin.id, null, NOW, notifications);
+
+    expect(emailsIn(result)).toHaveLength(1);
+    expect(notifications.sent.filter((n) => n.kind === "enrollment-ended")).toHaveLength(1);
   });
 
   it("tells the Instructor the Student lapsed when they keep progress", async () => {
     const purchase = buyForSelf(base.user.id);
+    // The new-Enrollment switch starts off, so the Instructor has opted in.
+    await notifications.mergePreferences(base.instructor.id, {
+      instructorNewEnrollments: { feed: true },
+    });
     db.insert(schema.lessonProgress)
       .values({
         userId: base.user.id,

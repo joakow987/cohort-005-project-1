@@ -55,8 +55,8 @@ export type NotificationPreferences = {
 export type FeedPreferences = Record<NotificationCategory, boolean>;
 
 /**
- * What every user starts with: Enrollments off, everything else on. The
- * Instructor's new-Enrollment switch is on too.
+ * What every user starts with: Enrollments and the Instructor's new-Enrollment
+ * switch off, everything else on.
  */
 export const DEFAULT_FEED_PREFERENCES: FeedPreferences = {
   refundRequestUpdates: true,
@@ -65,7 +65,7 @@ export const DEFAULT_FEED_PREFERENCES: FeedPreferences = {
   discussionQuestions: true,
   openRefundRequests: true,
   discussionReplies: true,
-  instructorNewEnrollments: true,
+  instructorNewEnrollments: false,
 };
 
 export const NOTIFICATION_CATEGORY_LABELS: Record<

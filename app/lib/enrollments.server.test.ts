@@ -57,6 +57,10 @@ describe("enrolling a Student", () => {
   });
 
   it("re-enrols a Lapsed Student whose Individual Purchase was refunded", async () => {
+    // The new-Enrollment switch starts off, so the Instructor has opted in.
+    await notifications.mergePreferences(base.instructor.id, {
+      instructorNewEnrollments: { feed: true },
+    });
     const purchase = db
       .insert(schema.purchases)
       .values({
@@ -128,7 +132,17 @@ describe("enrolling a Student", () => {
 });
 
 describe("the new Enrollment Notification", () => {
-  it("reaches the Instructor by default, even though the Enrollments switch is off", async () => {
+  it("does not reach the Instructor by default, since the new-Enrollment switch starts off", async () => {
+    await enrollStudent(db, base.user.id, base.course.id, NOW, notifications);
+
+    expect(notifications.feedOf(base.instructor.id)).toEqual([]);
+  });
+
+  it("reaches the Instructor once they have switched the new-Enrollment switch on", async () => {
+    await notifications.mergePreferences(base.instructor.id, {
+      instructorNewEnrollments: { feed: true },
+    });
+
     await enrollStudent(db, base.user.id, base.course.id, NOW, notifications);
 
     expect(notifications.feedOf(base.instructor.id)).toHaveLength(1);
@@ -145,6 +159,10 @@ describe("the new Enrollment Notification", () => {
   });
 
   it("tells the course's Instructor which Student enrolled on which course", async () => {
+    // The new-Enrollment switch starts off, so the Instructor has opted in.
+    await notifications.mergePreferences(base.instructor.id, {
+      instructorNewEnrollments: { feed: true },
+    });
     const result = await enrollStudent(
       db,
       base.user.id,
