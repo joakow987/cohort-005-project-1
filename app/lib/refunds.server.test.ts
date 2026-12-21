@@ -538,6 +538,16 @@ describe("the Refund Request Notifications", () => {
     ]);
   });
 
+  it("shows no actor on the refund confirmation, since Cadence sent it itself", async () => {
+    const purchase = buyForSelf(base.user.id, 3, 7900);
+
+    await raise(purchase.id, base.user.id);
+
+    const [confirmation] = sentOf("refund-requested");
+    expect(confirmation).toBeDefined();
+    expect(confirmation).not.toHaveProperty("actor");
+  });
+
   it("tells every Platform Admin, and nobody else, about the Open Refund Request", async () => {
     const sam = db
       .insert(schema.users)
