@@ -9,6 +9,16 @@ import { z } from "zod";
  * The trigger data for each kind of Notification. Kept flat: Knock's compact
  * feed drops nested values. `url` is where clicking the row goes.
  */
+/** The data for the Notifications about one Student's Enrollment on a course. */
+export const studentEnrollmentDataSchema = z.object({
+  courseId: z.number(),
+  courseTitle: z.string(),
+  url: z.string(),
+});
+
+/** The data shape the Student's Enrollment Notifications share. */
+export type StudentEnrollmentData = z.infer<typeof studentEnrollmentDataSchema>;
+
 export const notificationDataSchemas = {
   "discussion-reply": z.object({
     commentId: z.number(),
@@ -33,24 +43,12 @@ export const notificationDataSchemas = {
     url: z.string(),
   }),
   // To the Student, when they are granted an Enrollment.
-  "enrollment-granted": z.object({
-    courseId: z.number(),
-    courseTitle: z.string(),
-    url: z.string(),
-  }),
+  "enrollment-granted": studentEnrollmentDataSchema,
   // To the Student, when their Enrollment ends.
-  "enrollment-ended": z.object({
-    courseId: z.number(),
-    courseTitle: z.string(),
-    url: z.string(),
-  }),
+  "enrollment-ended": studentEnrollmentDataSchema,
   // To the course's Instructor, when a Student's Enrollment lapses (they keep
   // progress). The actor is the Student.
-  "enrollment-lapsed": z.object({
-    courseId: z.number(),
-    courseTitle: z.string(),
-    url: z.string(),
-  }),
+  "enrollment-lapsed": studentEnrollmentDataSchema,
   "discussion-question": z.object({
     commentId: z.number(),
     lessonId: z.number(),

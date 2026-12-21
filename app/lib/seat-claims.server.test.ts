@@ -261,7 +261,7 @@ describe("the Seat claim Notification", () => {
 
     expect(result).toMatchObject({
       ok: true,
-      email: {
+      teamAdminEmail: {
         to: "tess@example.com",
         subject: expect.stringContaining(base.course.title),
         body: expect.stringContaining("2 Seats left"),

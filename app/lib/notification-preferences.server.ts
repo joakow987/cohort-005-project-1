@@ -106,10 +106,16 @@ export async function setFeedPreference(
 
 type Db = BetterSQLite3Database<typeof schema>;
 
+/** The switches only someone who owns a course sees. */
+const INSTRUCTOR_SWITCHES: NotificationCategory[] = [
+  "instructorNewEnrollments",
+  "enrollmentLapses",
+];
+
 /**
  * The switches the person sees on /settings, in display order. Everyone sees
- * the six shared switches; someone who owns a course also sees the Instructor
- * new-Enrollment switch.
+ * the shared switches; someone who owns a course also sees the Instructor
+ * switches.
  */
 export function visibleNotificationCategories(
   db: Db,
@@ -122,6 +128,6 @@ export function visibleNotificationCategories(
     .get();
 
   return NOTIFICATION_CATEGORIES.filter(
-    (category) => category !== "instructorNewEnrollments" || ownsCourse
+    (category) => ownsCourse || !INSTRUCTOR_SWITCHES.includes(category)
   );
 }

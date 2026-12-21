@@ -13,6 +13,7 @@ export const NOTIFICATION_CATEGORIES = [
   "openRefundRequests",
   "discussionReplies",
   "instructorNewEnrollments",
+  "enrollmentLapses",
 ] as const;
 
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
@@ -27,11 +28,11 @@ export const NOTIFICATION_KIND_CATEGORIES: Record<
   "seat-claimed": "seatClaims",
   "new-enrollment": "instructorNewEnrollments",
   // The Student's own Enrollment events sit under the Enrollments switch
-  // (off by default, per #11). Lapsed is the Instructor's, so it sits under
-  // their new-Enrollment switch.
+  // (off by default, per #11). Lapsed is the Instructor's own switch, which
+  // is on by default: it is not an opt-in.
   "enrollment-granted": "enrollments",
   "enrollment-ended": "enrollments",
-  "enrollment-lapsed": "instructorNewEnrollments",
+  "enrollment-lapsed": "enrollmentLapses",
   "refund-requested": "refundRequestUpdates",
   "refund-request-open": "openRefundRequests",
   "refund-approved": "refundRequestUpdates",
@@ -66,6 +67,7 @@ export const DEFAULT_FEED_PREFERENCES: FeedPreferences = {
   openRefundRequests: true,
   discussionReplies: true,
   instructorNewEnrollments: false,
+  enrollmentLapses: true,
 };
 
 export const NOTIFICATION_CATEGORY_LABELS: Record<
@@ -100,5 +102,10 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<
   instructorNewEnrollments: {
     label: "New Enrollments on your courses",
     description: "When a Student enrolls on one of your courses.",
+  },
+  enrollmentLapses: {
+    label: "Lapsed Enrollments on your courses",
+    description:
+      "When a Student's Enrollment on one of your courses lapses but they keep their progress.",
   },
 };

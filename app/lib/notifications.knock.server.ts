@@ -22,65 +22,6 @@ import type {
 // Each Notification kind is one Knock workflow in its preference category,
 // pushed and committed by scripts/push-knock-workflows.ts.
 
-/**
- * The Knock workflow for each Notification kind, and the Notification
- * category it belongs to. Each workflow is pushed in that category's
- * Knock key (`CATEGORY_KEYS`), which is what lets a feed switch silence it.
- */
-const WORKFLOWS: Record<
-  NotificationKind,
-  { key: string; category: NotificationCategory }
-> = {
-  "discussion-reply": {
-    key: "discussion-reply",
-    category: NOTIFICATION_KIND_CATEGORIES["discussion-reply"],
-  },
-  "discussion-question": {
-    key: "discussion-question",
-    category: NOTIFICATION_KIND_CATEGORIES["discussion-question"],
-  },
-  "seat-claimed": {
-    key: "seat-claimed",
-    category: NOTIFICATION_KIND_CATEGORIES["seat-claimed"],
-  },
-  "new-enrollment": {
-    key: "new-enrollment",
-    category: NOTIFICATION_KIND_CATEGORIES["new-enrollment"],
-  },
-  "enrollment-granted": {
-    key: "enrollment-granted",
-    category: NOTIFICATION_KIND_CATEGORIES["enrollment-granted"],
-  },
-  "enrollment-ended": {
-    key: "enrollment-ended",
-    category: NOTIFICATION_KIND_CATEGORIES["enrollment-ended"],
-  },
-  "enrollment-lapsed": {
-    key: "enrollment-lapsed",
-    category: NOTIFICATION_KIND_CATEGORIES["enrollment-lapsed"],
-  },
-  "refund-requested": {
-    key: "refund-requested",
-    category: NOTIFICATION_KIND_CATEGORIES["refund-requested"],
-  },
-  "refund-request-open": {
-    key: "refund-request-open",
-    category: NOTIFICATION_KIND_CATEGORIES["refund-request-open"],
-  },
-  "refund-approved": {
-    key: "refund-approved",
-    category: NOTIFICATION_KIND_CATEGORIES["refund-approved"],
-  },
-  "refund-declined": {
-    key: "refund-declined",
-    category: NOTIFICATION_KIND_CATEGORIES["refund-declined"],
-  },
-  "unclaimed-seats-lost": {
-    key: "unclaimed-seats-lost",
-    category: "refundRequestUpdates",
-  },
-};
-
 /** Knock preference category key per Cadence Notification category. */
 const CATEGORY_KEYS: Record<NotificationCategory, string> = {
   refundRequestUpdates: "refund-request-updates",
@@ -90,17 +31,22 @@ const CATEGORY_KEYS: Record<NotificationCategory, string> = {
   openRefundRequests: "open-refund-requests",
   discussionReplies: "discussion-replies",
   instructorNewEnrollments: "instructor-new-enrollments",
+  enrollmentLapses: "enrollment-lapses",
 };
 
-/** Each Knock workflow key with its category key, for pushing workflows. */
+/**
+ * Each Notification kind's Knock workflow, with its category key, for pushing
+ * workflows. The workflow key is the kind, and its category is the one
+ * NOTIFICATION_KIND_CATEGORIES gives it, so a feed switch can silence it.
+ */
 export const KNOCK_WORKFLOWS = (
-  Object.entries(WORKFLOWS) as [
+  Object.entries(NOTIFICATION_KIND_CATEGORIES) as [
     NotificationKind,
-    (typeof WORKFLOWS)[NotificationKind],
+    NotificationCategory,
   ][]
-).map(([kind, { key, category }]) => ({
+).map(([kind, category]) => ({
   kind,
-  key,
+  key: kind,
   categoryKey: CATEGORY_KEYS[category],
 }));
 
@@ -154,7 +100,7 @@ export function knockNotifications(config: KnockConfig): Notifications {
   return {
     async send(notification, idempotencyKey) {
       await knock.workflows.trigger(
-        WORKFLOWS[notification.kind].key,
+        notification.kind,
         {
           recipients: [toKnockUser(notification.recipient)],
           actor: notification.actor

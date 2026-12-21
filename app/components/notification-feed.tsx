@@ -18,7 +18,7 @@ import {
   Settings,
   UsersRound,
 } from "lucide-react";
-import { cn } from "~/lib/utils";
+import { cn, seatNoun } from "~/lib/utils";
 import { UserAvatar } from "~/components/user-avatar";
 import {
   badgeLabel,
@@ -28,6 +28,7 @@ import {
   type FeedNotification,
   type FeedState,
   type NotificationFeed,
+  type StudentEnrollmentData,
 } from "~/lib/notification-feed";
 
 // ─── Notification Feed ───
@@ -375,7 +376,7 @@ function describeNotification(notification: FeedNotification): {
       const { courseTitle, seatsLeft } = notification.data;
       return {
         title: `${actorName} claimed a Seat on ${courseTitle}`,
-        body: `${seatsLeft} ${seatsLeft === 1 ? "Seat" : "Seats"} left`,
+        body: `${seatsLeft} ${seatNoun(seatsLeft)} left`,
         icon: <UsersRound />,
         url: notification.data.url,
       };
@@ -388,26 +389,13 @@ function describeNotification(notification: FeedNotification): {
         url: notification.data.url,
       };
     case "enrollment-granted":
-      return {
-        title: `You're enrolled in ${notification.data.courseTitle}`,
-        body: "Start watching whenever you like",
-        icon: <GraduationCap />,
-        url: notification.data.url,
-      };
     case "enrollment-ended":
-      return {
-        title: `Your Enrollment in ${notification.data.courseTitle} has ended`,
-        body: "Your progress is kept",
-        icon: <GraduationCap />,
-        url: notification.data.url,
-      };
     case "enrollment-lapsed":
-      return {
-        title: `${actorName} no longer has an Enrollment in ${notification.data.courseTitle}`,
-        body: "Their progress is kept",
-        icon: <GraduationCap />,
-        url: notification.data.url,
-      };
+      return describeStudentEnrollment(
+        notification.kind,
+        notification.data,
+        actorName
+      );
     case "refund-requested":
       return {
         title: "We're reviewing your Refund Request",
@@ -445,12 +433,49 @@ function describeNotification(notification: FeedNotification): {
     case "unclaimed-seats-lost": {
       const { courseTitle, seatsLost } = notification.data;
       return {
-        title: `${seatsLost} unclaimed ${seatsLost === 1 ? "Seat" : "Seats"} on ${courseTitle} ${seatsLost === 1 ? "was" : "were"} lost to a refund`,
+        title: `${seatsLost} unclaimed ${seatNoun(seatsLost)} on ${courseTitle} ${seatsLost === 1 ? "was" : "were"} lost to a refund`,
         body: "These Seats can no longer be claimed",
         icon: <Receipt />,
         url: notification.data.url,
       };
     }
+  }
+}
+
+/** Copy and click target for the Student's Enrollment Notifications. */
+function describeStudentEnrollment(
+  kind: "enrollment-granted" | "enrollment-ended" | "enrollment-lapsed",
+  data: StudentEnrollmentData,
+  actorName: string
+): {
+  title: string;
+  body: string;
+  icon: ReactNode;
+  url: string | undefined;
+} {
+  const { courseTitle, url } = data;
+  switch (kind) {
+    case "enrollment-granted":
+      return {
+        title: `You're enrolled in ${courseTitle}`,
+        body: "Start watching whenever you like",
+        icon: <GraduationCap />,
+        url,
+      };
+    case "enrollment-ended":
+      return {
+        title: `Your Enrollment in ${courseTitle} has ended`,
+        body: "Your progress is kept",
+        icon: <GraduationCap />,
+        url,
+      };
+    case "enrollment-lapsed":
+      return {
+        title: `${actorName} no longer has an Enrollment in ${courseTitle}`,
+        body: "Their progress is kept",
+        icon: <GraduationCap />,
+        url,
+      };
   }
 }
 

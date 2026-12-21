@@ -7,6 +7,7 @@ import {
   isEnrolled,
   notifyInstructorOfEnrollment,
   notifyStudentOfGrantedEnrollment,
+  type EnrollmentCourse,
 } from "~/lib/enrollments.server";
 import { getSeatAvailability } from "~/lib/refunds.server";
 import type { Email } from "~/lib/mailer.server";
@@ -15,6 +16,7 @@ import {
   findNotificationPerson,
   type Notifications,
 } from "~/lib/notifications.server";
+import { seatNoun } from "~/lib/utils";
 
 // ─── Seat claims ───
 // A Student claiming a Seat on a Team Licence, which gives them an Enrollment
@@ -34,7 +36,15 @@ export const SEAT_REFUNDED =
   "This Seat is no longer available. Ask the person who shared it with you.";
 
 export type ClaimSeatResult =
-  | { ok: true; seat: Seat; enrollment: Enrollment; email?: Email; enrollmentEmail: Email }
+  | {
+      ok: true;
+      seat: Seat;
+      enrollment: Enrollment;
+      course: EnrollmentCourse;
+      /** The Team Admin's Seat claim email, when there is a Team Admin to tell. */
+      teamAdminEmail?: Email;
+      enrollmentEmail: Email;
+    }
   | { ok: false; error: string };
 
 /**
@@ -59,10 +69,15 @@ export async function claimSeat(
   );
   if (!result.ok) return result;
 
-  const email = await notifyTeamAdmin(db, result.seat, notifications);
-  await notifyStudentOfGrantedEnrollment(db, result.enrollment, notifications);
+  const teamAdminEmail = await notifyTeamAdmin(db, result.seat, notifications);
+  await notifyStudentOfGrantedEnrollment(
+    db,
+    result.enrollment,
+    result.course,
+    notifications
+  );
   await notifyInstructorOfEnrollment(db, result.enrollment, notifications);
-  return { ...result, email };
+  return { ...result, teamAdminEmail };
 }
 
 function claimSeatInTransaction(
@@ -130,6 +145,7 @@ function claimSeatInTransaction(
       ok: true,
       seat: claimed,
       enrollment: enrolled.enrollment,
+      course: enrolled.course,
       enrollmentEmail: enrolled.email,
     };
   });
@@ -178,14 +194,13 @@ async function notifyTeamAdmin(
     `seat-claimed:${seat.id}`
   );
 
-  const seatWord = seatsLeft === 1 ? "Seat" : "Seats";
   return {
     to: recipient.email,
     subject: `A Seat on ${course.title} was claimed`,
     body: [
       `Hi ${recipient.name},`,
       "",
-      `${actor.name} claimed a Seat on your Team Licence for "${course.title}". ${seatsLeft} ${seatWord} left.`,
+      `${actor.name} claimed a Seat on your Team Licence for "${course.title}". ${seatsLeft} ${seatNoun(seatsLeft)} left.`,
       "",
       "— The Cadence team",
     ].join("\n"),

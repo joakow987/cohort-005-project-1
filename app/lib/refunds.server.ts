@@ -17,13 +17,13 @@ import {
   RefundStatus,
   UserRole,
 } from "~/db/schema";
-import { formatPrice } from "~/lib/utils";
+import { formatPrice, seatNoun } from "~/lib/utils";
+import { sendSafely, toNotificationPerson, type Notifications } from "~/lib/notifications.server";
 import {
-  findNotificationPerson,
-  sendSafely,
-  toNotificationPerson,
-  type Notifications,
-} from "~/lib/notifications.server";
+  notifyEnrollmentEnded,
+  notifyUnclaimedSeatsLost,
+  type EndedEnrollment,
+} from "~/lib/refund-notifications.server";
 import {
   REFUND_COMPLETION_LIMIT,
   REFUND_WATCH_LIMIT_SECONDS,
@@ -619,13 +619,6 @@ export function listTeamLicences(db: Queryable, buyerId: number, now: Date) {
  * An Enrollment an approval just ended. `lapsed` is true when the Student keeps
  * progress on the course, which makes them Lapsed (see GLOSSARY.md).
  */
-type EndedEnrollment = {
-  refundRequestId: number;
-  userId: number;
-  courseId: number;
-  lapsed: boolean;
-};
-
 export type DecisionResult =
   | {
       ok: true;
@@ -765,7 +758,12 @@ export async function approveRefundRequest(
   if (result.ok) {
     await notifyDecision(db, refundRequestId, notifications);
     if (result.endedEnrollment) {
-      await notifyEnrollmentEnded(db, result.endedEnrollment, notifications);
+      await notifyEnrollmentEnded(
+        db,
+        result.endedEnrollment,
+        platformAdminId,
+        notifications
+      );
     }
   }
   return result;
@@ -862,7 +860,7 @@ function buildDecisionEmail(
 
   const courseTitle = course?.title ?? "your course";
   const noteLines = note ? ["", note] : [];
-  const seatWord = consequences.seatsLost === 1 ? "Seat" : "Seats";
+  const seatWord = seatNoun(consequences.seatsLost);
 
   const middle =
     decision === RefundStatus.Approved
@@ -966,20 +964,13 @@ async function notifyDecision(
       (seat) => seat.refundedAt !== null
     ).length;
     if (purchaseKind === "team_licence" && seatsLost > 0) {
-      await sendSafely(
-        notifications,
-        {
-          kind: "unclaimed-seats-lost",
-          recipient,
-          data: {
-            refundRequestId,
-            courseTitle: course.title,
-            seatsLost,
-            url: "/team",
-          },
-        },
-        `unclaimed-seats-lost:${refundRequestId}`
-      );
+      await notifyUnclaimedSeatsLost(notifications, {
+        refundRequestId,
+        recipient,
+        actor,
+        courseTitle: course.title,
+        seatsLost,
+      });
     }
   } else {
     await sendSafely(
@@ -993,56 +984,4 @@ async function notifyDecision(
       `refund-declined:${refundRequestId}`
     );
   }
-}
-
-/**
- * Tells the Student their Enrollment ended. When they kept progress, they are
- * Lapsed, so the course's Instructor is told too (in-app only).
- */
-async function notifyEnrollmentEnded(
-  db: Db,
-  ended: EndedEnrollment,
-  notifications: Notifications
-) {
-  const course = db
-    .select({ title: courses.title, slug: courses.slug, instructorId: courses.instructorId })
-    .from(courses)
-    .where(eq(courses.id, ended.courseId))
-    .get();
-  const student = db.select().from(users).where(eq(users.id, ended.userId)).get();
-  if (!course || !student) return;
-
-  const recipient = toNotificationPerson(student);
-  await sendSafely(
-    notifications,
-    {
-      kind: "enrollment-ended",
-      recipient,
-      data: {
-        courseId: ended.courseId,
-        courseTitle: course.title,
-        url: `/courses/${course.slug}`,
-      },
-    },
-    `enrollment-ended:${ended.refundRequestId}`
-  );
-
-  if (!ended.lapsed) return;
-  const instructor = findNotificationPerson(db, course.instructorId);
-  if (!instructor) return;
-
-  await sendSafely(
-    notifications,
-    {
-      kind: "enrollment-lapsed",
-      recipient: instructor,
-      actor: recipient,
-      data: {
-        courseId: ended.courseId,
-        courseTitle: course.title,
-        url: `/instructor/${ended.courseId}/students`,
-      },
-    },
-    `enrollment-lapsed:${ended.refundRequestId}`
-  );
 }
