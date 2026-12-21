@@ -427,7 +427,7 @@ export async function raiseRefundRequest(
           courseTitle: course.title,
           amount: formatPrice(purchase.amountPaid),
           reason,
-          url: "/admin/refunds",
+          url: `/admin/refunds#refund-request-${refundRequest.id}`,
         },
       },
       `refund-request-open:${refundRequest.id}`
@@ -632,6 +632,7 @@ export type DecisionResult =
       email: Email;
       enrollmentEmail?: Email;
       endedEnrollment?: EndedEnrollment;
+      unclaimedSeatsEmail?: Email;
     }
   | Failure;
 
@@ -691,6 +692,7 @@ export async function approveRefundRequest(
     const { purchase } = found;
     const seats = getSeats(tx, purchase.id);
     let endedEnrollment: EndedEnrollment | undefined;
+    let seatsLost = 0;
 
     if (kindOf(seats) === "team_licence") {
       if (seats.some(isClaimed)) {
@@ -701,6 +703,8 @@ export async function approveRefundRequest(
             "A Seat on this Team Licence has been claimed, so this refund request can only be declined.",
         };
       }
+
+      seatsLost = seats.length;
 
       tx.update(coupons)
         .set({ refundedAt: now.toISOString() })
@@ -757,6 +761,10 @@ export async function approveRefundRequest(
         ? buildEnrollmentEndedEmail(tx, purchase)
         : undefined,
       endedEnrollment,
+      unclaimedSeatsEmail:
+        seatsLost > 0
+          ? buildUnclaimedSeatsEmail(tx, purchase, seatsLost)
+          : undefined,
     };
   });
 
@@ -854,6 +862,39 @@ export async function declineRefundRequest(
 
   if (result.ok) await notifyDecision(db, refundRequestId, notifications);
   return result;
+}
+
+/** The email a Team Admin gets when an approved refund loses Unclaimed Seats. */
+function buildUnclaimedSeatsEmail(
+  db: Queryable,
+  purchase: Purchase,
+  seatsLost: number
+): Email {
+  const buyer = db
+    .select()
+    .from(users)
+    .where(eq(users.id, purchase.userId))
+    .get();
+  const course = db
+    .select()
+    .from(courses)
+    .where(eq(courses.id, purchase.courseId))
+    .get();
+
+  const courseTitle = course?.title ?? "your course";
+  const seatWord = seatsLost === 1 ? "Seat" : "Seats";
+
+  return {
+    to: buyer?.email ?? "",
+    subject: `Unclaimed ${seatWord} refunded — ${courseTitle}`,
+    body: [
+      `Hi ${buyer?.name ?? "there"},`,
+      "",
+      `The refund for your Team Licence on "${courseTitle}" was approved, so ${seatsLost} unclaimed ${seatWord.toLowerCase()} on it ${seatsLost === 1 ? "has" : "have"} been removed and can no longer be claimed.`,
+      "",
+      "— The Cadence team",
+    ].join("\n"),
+  };
 }
 
 /** The email the buyer gets once their Refund Request is decided. */
@@ -961,6 +1002,26 @@ async function notifyDecision(
       },
       `refund-approved:${refundRequestId}`
     );
+
+    const seatsLost = getSeats(db, purchase.id).filter(
+      (seat) => seat.refundedAt !== null
+    ).length;
+    if (purchaseKind === "team_licence" && seatsLost > 0) {
+      await sendSafely(
+        notifications,
+        {
+          kind: "unclaimed-seats-lost",
+          recipient,
+          data: {
+            refundRequestId,
+            courseTitle: course.title,
+            seatsLost,
+            url: "/team",
+          },
+        },
+        `unclaimed-seats-lost:${refundRequestId}`
+      );
+    }
   } else {
     await sendSafely(
       notifications,

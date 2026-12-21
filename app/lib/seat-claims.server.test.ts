@@ -254,6 +254,21 @@ describe("the Seat claim Notification", () => {
     ]);
   });
 
+  it("emails the Team Admin once for the claim, with the Seats left", async () => {
+    const { seats } = buySeats(3);
+
+    const result = await claimSeat(db, seats[0].code, base.user.id, "GB", NOW, notifications);
+
+    expect(result).toMatchObject({
+      ok: true,
+      email: {
+        to: "tess@example.com",
+        subject: expect.stringContaining(base.course.title),
+        body: expect.stringContaining("2 Seats left"),
+      },
+    });
+  });
+
   it("sends nothing for a Seat on hold", async () => {
     const { purchase, seats } = buySeats(2);
     raise(purchase.id);
@@ -370,6 +385,10 @@ async function raise(purchaseId: number) {
 describe("the Enrollment granted Notification from a Seat claim", () => {
   it("tells the claiming Student they were granted an Enrollment, and emails them once", async () => {
     const { seats } = buySeats(1);
+    // Enrollments is off by default (#11), so the Student has opted in.
+    await notifications.mergePreferences(base.user.id, {
+      enrollments: { feed: true },
+    });
 
     const result = await claimSeat(
       db,
@@ -393,7 +412,7 @@ describe("the Enrollment granted Notification from a Seat claim", () => {
         },
       }),
     ]);
-    expect(result.email.to).toBe("test@example.com");
-    expect(result.email.subject).toBe("You're enrolled in Test Course");
+    expect(result.enrollmentEmail.to).toBe("test@example.com");
+    expect(result.enrollmentEmail.subject).toBe("You're enrolled in Test Course");
   });
 });

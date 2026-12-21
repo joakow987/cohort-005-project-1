@@ -59,10 +59,10 @@ describe("syncing a user", () => {
       refundRequestUpdates: { feed: true },
       seatClaims: { feed: true },
       enrollments: { feed: false },
-      studentEnrollments: { feed: true },
       discussionQuestions: { feed: true },
       openRefundRequests: { feed: true },
       discussionReplies: { feed: true },
+      instructorNewEnrollments: { feed: true },
     });
   });
 
@@ -73,7 +73,6 @@ describe("syncing a user", () => {
 
     expect(notifications.preferences.get(base.user.id)).toMatchObject({
       enrollments: { feed: false },
-      studentEnrollments: { feed: true },
       discussionReplies: { feed: true },
     });
   });
@@ -82,7 +81,6 @@ describe("syncing a user", () => {
     await notifications.mergePreferences(base.user.id, {
       discussionReplies: { feed: false },
       enrollments: { feed: true },
-      studentEnrollments: { feed: true },
     });
 
     await syncUser(notifications, person(base.user));
@@ -90,7 +88,6 @@ describe("syncing a user", () => {
     expect(notifications.preferences.get(base.user.id)).toEqual({
       discussionReplies: { feed: false },
       enrollments: { feed: true },
-      studentEnrollments: { feed: true },
     });
   });
 
@@ -120,7 +117,6 @@ describe("syncing every user", () => {
     );
     expect(notifications.preferences.get(base.instructor.id)).toMatchObject({
       enrollments: { feed: false },
-      studentEnrollments: { feed: true },
     });
   });
 });
@@ -130,7 +126,6 @@ describe("changing a feed preference", () => {
     await notifications.mergePreferences(base.user.id, {
       refundRequestUpdates: { feed: false },
       enrollments: { feed: true },
-      studentEnrollments: { feed: true },
       discussionReplies: { feed: true },
     });
 
@@ -144,7 +139,6 @@ describe("changing a feed preference", () => {
     expect(notifications.preferences.get(base.user.id)).toEqual({
       refundRequestUpdates: { feed: false },
       enrollments: { feed: true },
-      studentEnrollments: { feed: true },
       discussionReplies: { feed: false },
     });
   });
@@ -156,10 +150,10 @@ describe("changing a feed preference", () => {
       refundRequestUpdates: { feed: true },
       seatClaims: { feed: true },
       enrollments: { feed: true },
-      studentEnrollments: { feed: true },
       discussionQuestions: { feed: true },
       openRefundRequests: { feed: true },
       discussionReplies: { feed: true },
+      instructorNewEnrollments: { feed: true },
     });
   });
 
@@ -172,10 +166,10 @@ describe("changing a feed preference", () => {
       refundRequestUpdates: { feed: true },
       seatClaims: { feed: true },
       enrollments: { feed: true },
-      studentEnrollments: { feed: true },
       discussionQuestions: { feed: true },
       openRefundRequests: { feed: true },
       discussionReplies: { feed: true },
+      instructorNewEnrollments: { feed: true },
     });
   });
 
@@ -188,35 +182,23 @@ describe("changing a feed preference", () => {
       refundRequestUpdates: true,
       seatClaims: true,
       enrollments: false,
-      studentEnrollments: true,
       discussionQuestions: true,
       openRefundRequests: true,
       discussionReplies: false,
+      instructorNewEnrollments: true,
     });
   });
 });
 
 describe("which switches a person sees", () => {
-  function buyIndividually(userId: number) {
-    return db
-      .insert(schema.purchases)
-      .values({ userId, courseId: base.course.id, amountPaid: 4900 })
-      .returning()
-      .get();
-  }
-
-  function buyTeamLicence(userId: number) {
-    const purchase = buyIndividually(userId);
-    const team = db.insert(schema.teams).values({}).returning().get();
-    db.insert(schema.coupons)
-      .values({
-        teamId: team.id,
-        courseId: base.course.id,
-        code: `SEAT-${purchase.id}`,
-        purchaseId: purchase.id,
-      })
-      .run();
-  }
+  const SIX = [
+    "refundRequestUpdates",
+    "seatClaims",
+    "enrollments",
+    "discussionQuestions",
+    "openRefundRequests",
+    "discussionReplies",
+  ];
 
   function addUser(name: string, role: schema.UserRole) {
     return db
@@ -226,75 +208,26 @@ describe("which switches a person sees", () => {
       .get();
   }
 
-  it("shows a Student with nothing only Discussion Replies", () => {
-    expect(visibleNotificationCategories(db, base.user.id)).toEqual([
-      "studentEnrollments",
-      "discussionReplies",
-    ]);
+  it("shows any signed-in person the six switches", () => {
+    expect(visibleNotificationCategories(db, base.user.id)).toEqual(SIX);
   });
 
-  it("adds Refund Request updates once they have a Purchase", () => {
-    buyIndividually(base.user.id);
+  it("shows a Platform Admin the same six switches", () => {
+    const admin = addUser("Alex", schema.UserRole.Admin);
 
-    expect(visibleNotificationCategories(db, base.user.id)).toEqual([
-      "refundRequestUpdates",
-      "studentEnrollments",
-      "discussionReplies",
-    ]);
+    expect(visibleNotificationCategories(db, admin.id)).toEqual(SIX);
   });
 
-  it("adds Seat claims for a Team Admin on a Team Licence", () => {
-    buyTeamLicence(base.user.id);
-
-    expect(visibleNotificationCategories(db, base.user.id)).toEqual([
-      "refundRequestUpdates",
-      "seatClaims",
-      "studentEnrollments",
-      "discussionReplies",
-    ]);
-  });
-
-  it("adds Enrollments and Discussion Questions for someone who owns a course", () => {
+  it("adds the Instructor new-Enrollment switch for someone who owns a course", () => {
     expect(visibleNotificationCategories(db, base.instructor.id)).toEqual([
-      "enrollments",
-      "studentEnrollments",
-      "discussionQuestions",
-      "discussionReplies",
+      ...SIX,
+      "instructorNewEnrollments",
     ]);
   });
 
-  it("hides Enrollments and Discussion Questions from an Instructor who owns no course", () => {
+  it("leaves the Instructor new-Enrollment switch off someone who owns no course", () => {
     const instructor = addUser("Ines", schema.UserRole.Instructor);
 
-    expect(visibleNotificationCategories(db, instructor.id)).toEqual([
-      "studentEnrollments",
-      "discussionReplies",
-    ]);
-  });
-
-  it("treats a Platform Admin who owns a course as an Instructor too", () => {
-    const admin = addUser("Alex", schema.UserRole.Admin);
-    db.update(schema.courses)
-      .set({ instructorId: admin.id })
-      .where(eq(schema.courses.id, base.course.id))
-      .run();
-
-    expect(visibleNotificationCategories(db, admin.id)).toEqual([
-      "enrollments",
-      "studentEnrollments",
-      "discussionQuestions",
-      "openRefundRequests",
-      "discussionReplies",
-    ]);
-  });
-
-  it("adds Open Refund Requests for a Platform Admin", () => {
-    const admin = addUser("Alex", schema.UserRole.Admin);
-
-    expect(visibleNotificationCategories(db, admin.id)).toEqual([
-      "studentEnrollments",
-      "openRefundRequests",
-      "discussionReplies",
-    ]);
+    expect(visibleNotificationCategories(db, instructor.id)).toEqual(SIX);
   });
 });

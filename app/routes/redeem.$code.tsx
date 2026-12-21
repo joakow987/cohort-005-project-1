@@ -8,8 +8,8 @@ import { resolveCountry } from "~/lib/country.server";
 import { parseParams, parseFormData } from "~/lib/validation";
 import { getSeatAvailability } from "~/lib/refunds.server";
 import { isEnrolled } from "~/lib/enrollments.server";
-import { sendEmailSafely } from "~/lib/mailer.server";
 import { defaultNotifications } from "~/lib/notifications.server";
+import { sendEmailSafely } from "~/lib/mailer.server";
 import {
   claimSeat,
   SEAT_ON_HOLD,
@@ -130,7 +130,8 @@ export async function action({ params, request }: Route.ActionArgs) {
     return data({ error: result.error }, { status: 400 });
   }
 
-  await sendEmailSafely(result.email);
+  if (result.email) await sendEmailSafely(result.email);
+  await sendEmailSafely(result.enrollmentEmail);
 
   const course = getCourseById(result.enrollment.courseId);
   if (!course) {

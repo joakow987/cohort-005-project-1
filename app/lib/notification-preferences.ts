@@ -3,17 +3,41 @@
 // server and the /settings Notifications card. Only the feed channel is used
 // in v1. Knock's keys for these live in the Knock adapter, not here.
 
+import type { NotificationKind } from "~/lib/notification-feed";
+
 export const NOTIFICATION_CATEGORIES = [
   "refundRequestUpdates",
   "seatClaims",
   "enrollments",
-  "studentEnrollments",
   "discussionQuestions",
   "openRefundRequests",
   "discussionReplies",
+  "instructorNewEnrollments",
 ] as const;
 
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
+
+/** The category each Notification kind belongs to, so its switch can silence it. */
+export const NOTIFICATION_KIND_CATEGORIES: Record<
+  NotificationKind,
+  NotificationCategory
+> = {
+  "discussion-reply": "discussionReplies",
+  "discussion-question": "discussionQuestions",
+  "seat-claimed": "seatClaims",
+  "new-enrollment": "instructorNewEnrollments",
+  // The Student's own Enrollment events sit under the Enrollments switch
+  // (off by default, per #11). Lapsed is the Instructor's, so it sits under
+  // their new-Enrollment switch.
+  "enrollment-granted": "enrollments",
+  "enrollment-ended": "enrollments",
+  "enrollment-lapsed": "instructorNewEnrollments",
+  "refund-requested": "refundRequestUpdates",
+  "refund-request-open": "openRefundRequests",
+  "refund-approved": "refundRequestUpdates",
+  "refund-declined": "refundRequestUpdates",
+  "unclaimed-seats-lost": "refundRequestUpdates",
+};
 
 export const NOTIFICATION_CHANNELS = ["feed"] as const;
 
@@ -30,15 +54,18 @@ export type NotificationPreferences = {
 /** Each category's feed switch, with defaults filled in. */
 export type FeedPreferences = Record<NotificationCategory, boolean>;
 
-/** What every user starts with: Enrollments off, everything else on. */
+/**
+ * What every user starts with: Enrollments off, everything else on. The
+ * Instructor's new-Enrollment switch is on too.
+ */
 export const DEFAULT_FEED_PREFERENCES: FeedPreferences = {
   refundRequestUpdates: true,
   seatClaims: true,
   enrollments: false,
-  studentEnrollments: true,
   discussionQuestions: true,
   openRefundRequests: true,
   discussionReplies: true,
+  instructorNewEnrollments: true,
 };
 
 export const NOTIFICATION_CATEGORY_LABELS: Record<
@@ -55,12 +82,7 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<
   },
   enrollments: {
     label: "Enrollments",
-    description:
-      "When a Student enrolls on, or lapses from, one of your courses.",
-  },
-  studentEnrollments: {
-    label: "Your Enrollments",
-    description: "When you are granted an Enrollment, or it ends.",
+    description: "When your Enrollment on a course is granted or ends.",
   },
   discussionQuestions: {
     label: "Discussion Questions",
@@ -74,5 +96,9 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<
   discussionReplies: {
     label: "Discussion Replies",
     description: "When someone replies to your Discussion Question.",
+  },
+  instructorNewEnrollments: {
+    label: "New Enrollments on your courses",
+    description: "When a Student enrolls on one of your courses.",
   },
 };

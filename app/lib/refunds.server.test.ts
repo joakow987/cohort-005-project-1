@@ -578,7 +578,7 @@ describe("the Refund Request Notifications", () => {
         courseTitle: "Test Course",
         amount: "$79.00",
         reason: "It was not what I expected.",
-        url: "/admin/refunds",
+        url: `/admin/refunds#refund-request-${id}`,
       },
     });
   });
@@ -664,6 +664,46 @@ describe("the Refund Request Notifications", () => {
     ]);
   });
 
+  it("tells a Team Admin how many Unclaimed Seats an approved refund lost", async () => {
+    const priya = addStudent("Priya");
+    const { purchase } = buySeats(priya.id, 3);
+    const id = await raise(purchase.id, priya.id);
+
+    await approveRefundRequest(db, id, platformAdmin.id, null, NOW, notifications);
+
+    expect(sentOf("unclaimed-seats-lost")).toMatchObject([
+      {
+        kind: "unclaimed-seats-lost",
+        idempotencyKey: `unclaimed-seats-lost:${id}`,
+        recipient: { id: priya.id, name: "Priya" },
+        data: {
+          refundRequestId: id,
+          courseTitle: "Test Course",
+          seatsLost: 3,
+          url: "/team",
+        },
+      },
+    ]);
+  });
+
+  it("sends the Team Admin one email for the lost Unclaimed Seats, apart from the decision email", async () => {
+    const priya = addStudent("Priya");
+    const { purchase } = buySeats(priya.id, 3);
+    const id = await raise(purchase.id, priya.id);
+
+    const decided = await approveRefundRequest(db, id, platformAdmin.id, null, NOW, notifications);
+
+    expect(decided).toMatchObject({
+      ok: true,
+      email: { to: "priya@example.com", subject: "Refund approved — Test Course" },
+      unclaimedSeatsEmail: {
+        to: "priya@example.com",
+        subject: expect.stringContaining("Test Course"),
+        body: expect.stringContaining("3"),
+      },
+    });
+  });
+
   it("still raises and decides Refund Requests, with their emails, when Knock is down", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     notifications.failWith(new Error("Knock is down"));
@@ -697,6 +737,10 @@ describe("ending an Enrollment on approval", () => {
   it("tells the buyer their Enrollment ended, naming the course", async () => {
     const purchase = buyForSelf(base.user.id);
     const id = await raise(purchase.id, base.user.id);
+    // Enrollments is off by default (#11), so the Student has opted in.
+    await notifications.mergePreferences(base.user.id, {
+      enrollments: { feed: true },
+    });
 
     await approveRefundRequest(db, id, platformAdmin.id, null, NOW, notifications);
 

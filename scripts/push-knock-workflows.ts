@@ -65,6 +65,10 @@ const TEMPLATES: Record<NotificationKind, { name: string; body: string }> = {
     name: "Refund declined",
     body: "Your refund for {{ data.courseTitle }} was declined.",
   },
+  "unclaimed-seats-lost": {
+    name: "Unclaimed Seats lost",
+    body: "{{ data.seatsLost }} unclaimed Seats on {{ data.courseTitle }} were lost to a refund.",
+  },
 };
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");

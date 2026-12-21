@@ -134,6 +134,9 @@ export async function action({ request }: Route.ActionArgs) {
   if (result.enrollmentEmail) {
     await sendEmailSafely(result.enrollmentEmail);
   }
+  if (result.unclaimedSeatsEmail) {
+    await sendEmailSafely(result.unclaimedSeatsEmail);
+  }
 
   return {
     success: true,
@@ -294,7 +297,7 @@ function RefundRequestCard({
   }
 
   return (
-    <Card>
+    <Card id={`refund-request-${refundRequest.id}`}>
       <CardContent className="space-y-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

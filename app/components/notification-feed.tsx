@@ -31,9 +31,8 @@ import {
 } from "~/lib/notification-feed";
 
 // ─── Notification Feed ───
-// The bell in the sidebar header and its popover (variant A2 from
-// prototype/notification-feed). Everything here talks to the NotificationFeed
-// port, never to Knock.
+// The bell in the sidebar header and its popover. Everything here talks to the
+// NotificationFeed port, never to Knock.
 
 const FeedContext = createContext<NotificationFeed>(emptyNotificationFeed());
 
@@ -443,6 +442,15 @@ function describeNotification(notification: FeedNotification): {
         icon: <Receipt />,
         url: notification.data.url,
       };
+    case "unclaimed-seats-lost": {
+      const { courseTitle, seatsLost } = notification.data;
+      return {
+        title: `${seatsLost} unclaimed ${seatsLost === 1 ? "Seat" : "Seats"} on ${courseTitle} ${seatsLost === 1 ? "was" : "were"} lost to a refund`,
+        body: "These Seats can no longer be claimed",
+        icon: <Receipt />,
+        url: notification.data.url,
+      };
+    }
   }
 }
 
