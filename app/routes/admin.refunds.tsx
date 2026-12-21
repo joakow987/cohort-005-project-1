@@ -21,7 +21,8 @@ import {
   type RefundRequestForReview,
 } from "~/lib/refunds.server";
 import { RULE_BREAK_LABELS } from "~/lib/refund-rules";
-import { sendEmail } from "~/lib/mailer.server";
+import { sendEmailSafely } from "~/lib/mailer.server";
+import { defaultNotifications } from "~/lib/notifications.server";
 
 const refundFilterSchema = z
   .nativeEnum(RefundStatus)
@@ -108,26 +109,28 @@ export async function action({ request }: Route.ActionArgs) {
 
   const result =
     intent === "approve"
-      ? approveRefundRequest(
+      ? await approveRefundRequest(
           db,
           refundRequestId,
           platformAdmin.id,
           note || null,
-          new Date()
+          new Date(),
+          await defaultNotifications()
         )
-      : declineRefundRequest(
+      : await declineRefundRequest(
           db,
           refundRequestId,
           platformAdmin.id,
           note,
-          new Date()
+          new Date(),
+          await defaultNotifications()
         );
 
   if (!result.ok) {
     return data({ error: result.error }, { status: result.status });
   }
 
-  await sendEmail(result.email);
+  await sendEmailSafely(result.email);
 
   return {
     success: true,
@@ -288,7 +291,7 @@ function RefundRequestCard({
   }
 
   return (
-    <Card>
+    <Card id={`refund-request-${refundRequest.id}`}>
       <CardContent className="space-y-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

@@ -70,3 +70,21 @@ export async function sendEmail(
 ): Promise<void> {
   await transport.send(email);
 }
+
+/**
+ * Sends an email without ever throwing: a failure is logged, so the action
+ * that caused it (a refund decision, a refund request) still succeeds.
+ */
+export async function sendEmailSafely(
+  email: Email,
+  transport: MailTransport = defaultTransport()
+): Promise<void> {
+  try {
+    await transport.send(email);
+  } catch (error) {
+    console.error(
+      `[email] Could not send email to ${email.to}:`,
+      error instanceof Error ? error.message : error
+    );
+  }
+}
