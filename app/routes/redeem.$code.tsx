@@ -131,6 +131,7 @@ export async function action({ params, request }: Route.ActionArgs) {
   }
 
   if (result.email) await sendEmailSafely(result.email);
+  await sendEmailSafely(result.enrollmentEmail);
 
   const course = getCourseById(result.enrollment.courseId);
   if (!course) {

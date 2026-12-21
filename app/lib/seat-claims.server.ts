@@ -6,6 +6,7 @@ import {
   enrollStudentInTransaction,
   isEnrolled,
   notifyInstructorOfEnrollment,
+  notifyStudentOfGrantedEnrollment,
 } from "~/lib/enrollments.server";
 import { getSeatAvailability } from "~/lib/refunds.server";
 import type { Email } from "~/lib/mailer.server";
@@ -33,7 +34,7 @@ export const SEAT_REFUNDED =
   "This Seat is no longer available. Ask the person who shared it with you.";
 
 export type ClaimSeatResult =
-  | { ok: true; seat: Seat; enrollment: Enrollment; email?: Email }
+  | { ok: true; seat: Seat; enrollment: Enrollment; email?: Email; enrollmentEmail: Email }
   | { ok: false; error: string };
 
 /**
@@ -59,6 +60,7 @@ export async function claimSeat(
   if (!result.ok) return result;
 
   const email = await notifyTeamAdmin(db, result.seat, notifications);
+  await notifyStudentOfGrantedEnrollment(db, result.enrollment, notifications);
   await notifyInstructorOfEnrollment(db, result.enrollment, notifications);
   return { ...result, email };
 }
@@ -124,7 +126,12 @@ function claimSeatInTransaction(
       .returning()
       .get();
 
-    return { ok: true, seat: claimed, enrollment: enrolled.enrollment };
+    return {
+      ok: true,
+      seat: claimed,
+      enrollment: enrolled.enrollment,
+      enrollmentEmail: enrolled.email,
+    };
   });
 }
 

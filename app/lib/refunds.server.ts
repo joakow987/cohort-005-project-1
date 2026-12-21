@@ -19,6 +19,7 @@ import {
 } from "~/db/schema";
 import { formatPrice } from "~/lib/utils";
 import {
+  findNotificationPerson,
   sendSafely,
   toNotificationPerson,
   type Notifications,
@@ -614,8 +615,25 @@ export function listTeamLicences(db: Queryable, buyerId: number, now: Date) {
 
 // ─── Deciding a Refund Request ───
 
+/**
+ * An Enrollment an approval just ended. `lapsed` is true when the Student keeps
+ * progress on the course, which makes them Lapsed (see GLOSSARY.md).
+ */
+type EndedEnrollment = {
+  refundRequestId: number;
+  userId: number;
+  courseId: number;
+  lapsed: boolean;
+};
+
 export type DecisionResult =
-  | { ok: true; email: Email; unclaimedSeatsEmail?: Email }
+  | {
+      ok: true;
+      email: Email;
+      enrollmentEmail?: Email;
+      endedEnrollment?: EndedEnrollment;
+      unclaimedSeatsEmail?: Email;
+    }
   | Failure;
 
 function findOpenRefundRequest(
@@ -673,6 +691,7 @@ export async function approveRefundRequest(
 
     const { purchase } = found;
     const seats = getSeats(tx, purchase.id);
+    let endedEnrollment: EndedEnrollment | undefined;
     let seatsLost = 0;
 
     if (kindOf(seats) === "team_licence") {
@@ -707,6 +726,12 @@ export async function approveRefundRequest(
         .get();
 
       if (!claimedSeat) {
+        endedEnrollment = {
+          refundRequestId,
+          userId: purchase.userId,
+          courseId: purchase.courseId,
+          lapsed: hasLessonProgress(tx, purchase.userId, purchase.courseId),
+        };
         tx.delete(enrollments)
           .where(
             and(
@@ -732,6 +757,10 @@ export async function approveRefundRequest(
     return {
       ok: true,
       email: buildDecisionEmail(tx, purchase, RefundStatus.Approved, note),
+      enrollmentEmail: endedEnrollment
+        ? buildEnrollmentEndedEmail(tx, purchase)
+        : undefined,
+      endedEnrollment,
       unclaimedSeatsEmail:
         seatsLost > 0
           ? buildUnclaimedSeatsEmail(tx, purchase, seatsLost)
@@ -739,8 +768,48 @@ export async function approveRefundRequest(
     };
   });
 
-  if (result.ok) await notifyDecision(db, refundRequestId, notifications);
+  if (result.ok) {
+    await notifyDecision(db, refundRequestId, notifications);
+    if (result.endedEnrollment) {
+      await notifyEnrollmentEnded(db, result.endedEnrollment, notifications);
+    }
+  }
   return result;
+}
+
+/** Whether the Student has any lesson progress on the course's lessons. */
+function hasLessonProgress(tx: Queryable, userId: number, courseId: number) {
+  return !!tx
+    .select({ id: lessonProgress.id })
+    .from(lessonProgress)
+    .innerJoin(lessons, eq(lessons.id, lessonProgress.lessonId))
+    .innerJoin(modules, eq(modules.id, lessons.moduleId))
+    .where(and(eq(lessonProgress.userId, userId), eq(modules.courseId, courseId)))
+    .get();
+}
+
+/** The email the Student gets when their Enrollment ends. */
+function buildEnrollmentEndedEmail(db: Queryable, purchase: Purchase): Email {
+  const buyer = db.select().from(users).where(eq(users.id, purchase.userId)).get();
+  const course = db
+    .select()
+    .from(courses)
+    .where(eq(courses.id, purchase.courseId))
+    .get();
+  const courseTitle = course?.title ?? "your course";
+
+  return {
+    to: buyer?.email ?? "",
+    subject: `Your Enrollment in ${courseTitle} has ended`,
+    body: [
+      `Hi ${buyer?.name ?? "there"},`,
+      "",
+      `Your Enrollment in "${courseTitle}" has ended, because your refund request for it was approved.`,
+      "Your progress on the course is kept.",
+      "",
+      "— The Cadence team",
+    ].join("\n"),
+  };
 }
 
 /**
@@ -965,4 +1034,56 @@ async function notifyDecision(
       `refund-declined:${refundRequestId}`
     );
   }
+}
+
+/**
+ * Tells the Student their Enrollment ended. When they kept progress, they are
+ * Lapsed, so the course's Instructor is told too (in-app only).
+ */
+async function notifyEnrollmentEnded(
+  db: Db,
+  ended: EndedEnrollment,
+  notifications: Notifications
+) {
+  const course = db
+    .select({ title: courses.title, slug: courses.slug, instructorId: courses.instructorId })
+    .from(courses)
+    .where(eq(courses.id, ended.courseId))
+    .get();
+  const student = db.select().from(users).where(eq(users.id, ended.userId)).get();
+  if (!course || !student) return;
+
+  const recipient = toNotificationPerson(student);
+  await sendSafely(
+    notifications,
+    {
+      kind: "enrollment-ended",
+      recipient,
+      data: {
+        courseId: ended.courseId,
+        courseTitle: course.title,
+        url: `/courses/${course.slug}`,
+      },
+    },
+    `enrollment-ended:${ended.refundRequestId}`
+  );
+
+  if (!ended.lapsed) return;
+  const instructor = findNotificationPerson(db, course.instructorId);
+  if (!instructor) return;
+
+  await sendSafely(
+    notifications,
+    {
+      kind: "enrollment-lapsed",
+      recipient: instructor,
+      actor: recipient,
+      data: {
+        courseId: ended.courseId,
+        courseTitle: course.title,
+        url: `/instructor/${ended.courseId}/students`,
+      },
+    },
+    `enrollment-lapsed:${ended.refundRequestId}`
+  );
 }

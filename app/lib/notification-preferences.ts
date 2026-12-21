@@ -26,6 +26,12 @@ export const NOTIFICATION_KIND_CATEGORIES: Record<
   "discussion-question": "discussionQuestions",
   "seat-claimed": "seatClaims",
   "new-enrollment": "instructorNewEnrollments",
+  // The Student's own Enrollment events sit under the Enrollments switch
+  // (off by default, per #11). Lapsed is the Instructor's, so it sits under
+  // their new-Enrollment switch.
+  "enrollment-granted": "enrollments",
+  "enrollment-ended": "enrollments",
+  "enrollment-lapsed": "instructorNewEnrollments",
   "refund-requested": "refundRequestUpdates",
   "refund-request-open": "openRefundRequests",
   "refund-approved": "refundRequestUpdates",

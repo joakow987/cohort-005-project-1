@@ -381,3 +381,38 @@ async function raise(purchaseId: number) {
   if (!result.ok) throw new Error(result.error);
   return result.refundRequestId;
 }
+
+describe("the Enrollment granted Notification from a Seat claim", () => {
+  it("tells the claiming Student they were granted an Enrollment, and emails them once", async () => {
+    const { seats } = buySeats(1);
+    // Enrollments is off by default (#11), so the Student has opted in.
+    await notifications.mergePreferences(base.user.id, {
+      enrollments: { feed: true },
+    });
+
+    const result = await claimSeat(
+      db,
+      seats[0].code,
+      base.user.id,
+      "GB",
+      NOW,
+      notifications
+    );
+    if (!result.ok) throw new Error(result.error);
+
+    expect(
+      notifications.sent.filter((n) => n.kind === "enrollment-granted")
+    ).toEqual([
+      expect.objectContaining({
+        recipient: expect.objectContaining({ id: base.user.id }),
+        data: {
+          courseId: base.course.id,
+          courseTitle: "Test Course",
+          url: "/courses/test-course",
+        },
+      }),
+    ]);
+    expect(result.enrollmentEmail.to).toBe("test@example.com");
+    expect(result.enrollmentEmail.subject).toBe("You're enrolled in Test Course");
+  });
+});

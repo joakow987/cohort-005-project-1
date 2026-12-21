@@ -47,6 +47,18 @@ const WORKFLOWS: Record<
     key: "new-enrollment",
     category: NOTIFICATION_KIND_CATEGORIES["new-enrollment"],
   },
+  "enrollment-granted": {
+    key: "enrollment-granted",
+    category: NOTIFICATION_KIND_CATEGORIES["enrollment-granted"],
+  },
+  "enrollment-ended": {
+    key: "enrollment-ended",
+    category: NOTIFICATION_KIND_CATEGORIES["enrollment-ended"],
+  },
+  "enrollment-lapsed": {
+    key: "enrollment-lapsed",
+    category: NOTIFICATION_KIND_CATEGORIES["enrollment-lapsed"],
+  },
   "refund-requested": {
     key: "refund-requested",
     category: NOTIFICATION_KIND_CATEGORIES["refund-requested"],

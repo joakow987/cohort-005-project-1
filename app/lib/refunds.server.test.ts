@@ -732,3 +732,79 @@ describe("the Refund Request Notifications", () => {
     expect(notifications.sent).toEqual([]);
   });
 });
+
+describe("ending an Enrollment on approval", () => {
+  it("tells the buyer their Enrollment ended, naming the course", async () => {
+    const purchase = buyForSelf(base.user.id);
+    const id = await raise(purchase.id, base.user.id);
+    // Enrollments is off by default (#11), so the Student has opted in.
+    await notifications.mergePreferences(base.user.id, {
+      enrollments: { feed: true },
+    });
+
+    await approveRefundRequest(db, id, platformAdmin.id, null, NOW, notifications);
+
+    expect(
+      notifications.sent.filter((n) => n.kind === "enrollment-ended")
+    ).toEqual([
+      expect.objectContaining({
+        recipient: expect.objectContaining({ id: base.user.id }),
+        data: {
+          courseId: base.course.id,
+          courseTitle: "Test Course",
+          url: "/courses/test-course",
+        },
+      }),
+    ]);
+  });
+
+  it("emails the buyer once that their Enrollment has ended", async () => {
+    const purchase = buyForSelf(base.user.id);
+    const id = await raise(purchase.id, base.user.id);
+
+    const result = await approveRefundRequest(db, id, platformAdmin.id, null, NOW, notifications);
+
+    if (!result.ok) throw new Error(result.error);
+    expect(result.enrollmentEmail?.to).toBe("test@example.com");
+    expect(result.enrollmentEmail?.subject).toBe(
+      "Your Enrollment in Test Course has ended"
+    );
+  });
+
+  it("tells the Instructor the Student lapsed when they keep progress", async () => {
+    const purchase = buyForSelf(base.user.id);
+    db.insert(schema.lessonProgress)
+      .values({
+        userId: base.user.id,
+        lessonId: lessonIds[0],
+        status: LessonProgressStatus.Completed,
+      })
+      .run();
+    const id = await raise(purchase.id, base.user.id);
+
+    await approveRefundRequest(db, id, platformAdmin.id, null, NOW, notifications);
+
+    expect(
+      notifications.sent.filter((n) => n.kind === "enrollment-lapsed")
+    ).toEqual([
+      expect.objectContaining({
+        recipient: expect.objectContaining({ id: base.instructor.id }),
+        actor: expect.objectContaining({ id: base.user.id }),
+        data: {
+          courseId: base.course.id,
+          courseTitle: "Test Course",
+          url: `/instructor/${base.course.id}/students`,
+        },
+      }),
+    ]);
+  });
+
+  it("does not tell the Instructor anyone lapsed when the Student had no progress", async () => {
+    const purchase = buyForSelf(base.user.id);
+    const id = await raise(purchase.id, base.user.id);
+
+    await approveRefundRequest(db, id, platformAdmin.id, null, NOW, notifications);
+
+    expect(notifications.sent.filter((n) => n.kind === "enrollment-lapsed")).toEqual([]);
+  });
+});

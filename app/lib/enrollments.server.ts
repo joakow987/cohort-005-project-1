@@ -1,12 +1,14 @@
 import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import * as schema from "~/db/schema";
 import { and, eq } from "drizzle-orm";
-import { courses, enrollments } from "~/db/schema";
+import { courses, enrollments, users } from "~/db/schema";
 import {
   sendSafely,
   findNotificationPerson,
+  toNotificationPerson,
   type Notifications,
 } from "~/lib/notifications.server";
+import type { Email } from "~/lib/mailer.server";
 
 // ─── Enrollments ───
 // Giving a Student an Enrollment on a course, whether it came from an
@@ -38,12 +40,14 @@ export function isEnrolled(
 }
 
 export type EnrollResult =
-  { ok: true; enrollment: Enrollment } | { ok: false; error: string };
+  | { ok: true; enrollment: Enrollment; email: Email }
+  | { ok: false; error: string };
 
 /**
- * Gives the Student an Enrollment, then sends the new Enrollment Notification
- * to the course's Instructor. A Notification failure is logged and never fails
- * the Enrollment.
+ * Gives the Student an Enrollment, then sends the Student their
+ * Enrollment-granted Notification and the Instructor the new Enrollment
+ * Notification. The returned email is the Student's, for the caller to send
+ * once. A Notification failure is logged and never fails the Enrollment.
  */
 export async function enrollStudent(
   db: Db,
@@ -54,6 +58,7 @@ export async function enrollStudent(
 ): Promise<EnrollResult> {
   const result = enrollStudentInTransaction(db, studentId, courseId, now);
   if (result.ok) {
+    await notifyStudentOfGrantedEnrollment(db, result.enrollment, notifications);
     await notifyInstructorOfEnrollment(db, result.enrollment, notifications);
   }
   return result;
@@ -62,7 +67,8 @@ export async function enrollStudent(
 /**
  * The write half of `enrollStudent`, for callers that enrol inside their own
  * transaction. Once that transaction commits, they must call
- * `notifyInstructorOfEnrollment` with the new Enrollment.
+ * `notifyStudentOfGrantedEnrollment` and `notifyInstructorOfEnrollment` with
+ * the new Enrollment.
  */
 export function enrollStudentInTransaction(
   db: Queryable,
@@ -75,7 +81,7 @@ export function enrollStudentInTransaction(
   }
 
   const course = db
-    .select({ id: courses.id })
+    .select({ id: courses.id, title: courses.title })
     .from(courses)
     .where(eq(courses.id, courseId))
     .get();
@@ -89,7 +95,58 @@ export function enrollStudentInTransaction(
     .returning()
     .get();
 
-  return { ok: true, enrollment };
+  const student = db
+    .select({ email: users.email })
+    .from(users)
+    .where(eq(users.id, studentId))
+    .get();
+
+  return {
+    ok: true,
+    enrollment,
+    email: {
+      to: student?.email ?? "",
+      subject: `You're enrolled in ${course.title}`,
+      body: [
+        "Hi there,",
+        "",
+        `You're enrolled in "${course.title}". You can start watching now.`,
+        "",
+        "— The Cadence team",
+      ].join("\n"),
+    },
+  };
+}
+
+/**
+ * Sends the Student their Enrollment-granted Notification, naming the course.
+ */
+export async function notifyStudentOfGrantedEnrollment(
+  db: Db,
+  enrollment: Enrollment,
+  notifications: Notifications
+) {
+  const course = db
+    .select({ title: courses.title, slug: courses.slug })
+    .from(courses)
+    .where(eq(courses.id, enrollment.courseId))
+    .get();
+  const recipient = findNotificationPerson(db, enrollment.userId);
+  if (!course || !recipient) return;
+
+  await sendSafely(
+    notifications,
+    {
+      kind: "enrollment-granted",
+      recipient: toNotificationPerson(recipient),
+      data: {
+        courseId: enrollment.courseId,
+        courseTitle: course.title,
+        url: `/courses/${course.slug}`,
+      },
+    },
+    `enrollment-granted:${enrollment.id}`
+  );
 }
 
 /**
