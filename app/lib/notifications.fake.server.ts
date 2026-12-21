@@ -32,6 +32,7 @@ export function fakeNotifications(): FakeNotifications {
   const users = new Map<number, NotificationPerson>();
   const preferences = new Map<number, NotificationPreferences>();
   const archived = new Set<SentNotification>();
+  const deliveredKeys = new Set<string>();
 
   return {
     sent,
@@ -45,6 +46,10 @@ export function fakeNotifications(): FakeNotifications {
     },
     async send(notification, idempotencyKey) {
       if (failure) throw failure;
+      // Like Knock, a repeat of the same key for the same person is a no-op.
+      const scopedKey = `${idempotencyKey}:${notification.recipient.id}`;
+      if (deliveredKeys.has(scopedKey)) return;
+      deliveredKeys.add(scopedKey);
       sent.push({ ...notification, idempotencyKey });
     },
     async feedCredentials() {
