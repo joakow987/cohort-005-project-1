@@ -32,6 +32,25 @@ export const notificationDataSchemas = {
     courseTitle: z.string(),
     url: z.string(),
   }),
+  // To the Student, when they are granted an Enrollment.
+  "enrollment-granted": z.object({
+    courseId: z.number(),
+    courseTitle: z.string(),
+    url: z.string(),
+  }),
+  // To the Student, when their Enrollment ends.
+  "enrollment-ended": z.object({
+    courseId: z.number(),
+    courseTitle: z.string(),
+    url: z.string(),
+  }),
+  // To the course's Instructor, when a Student's Enrollment lapses (they keep
+  // progress). The actor is the Student.
+  "enrollment-lapsed": z.object({
+    courseId: z.number(),
+    courseTitle: z.string(),
+    url: z.string(),
+  }),
   "discussion-question": z.object({
     commentId: z.number(),
     lessonId: z.number(),

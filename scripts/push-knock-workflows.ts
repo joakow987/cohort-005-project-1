@@ -37,6 +37,18 @@ const TEMPLATES: Record<NotificationKind, { name: string; body: string }> = {
     name: "New Enrollment",
     body: "**{{ actor.name }}** enrolled in {{ data.courseTitle }}.",
   },
+  "enrollment-granted": {
+    name: "Enrollment granted",
+    body: "You're enrolled in {{ data.courseTitle }}.",
+  },
+  "enrollment-ended": {
+    name: "Enrollment ended",
+    body: "Your Enrollment in {{ data.courseTitle }} has ended.",
+  },
+  "enrollment-lapsed": {
+    name: "Enrollment lapsed",
+    body: "**{{ actor.name }}** no longer has an Enrollment in {{ data.courseTitle }}.",
+  },
   "refund-requested": {
     name: "Refund Request received",
     body: "We are reviewing your {{ data.amount }} refund request for {{ data.courseTitle }}.",

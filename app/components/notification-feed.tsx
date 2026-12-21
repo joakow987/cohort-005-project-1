@@ -388,6 +388,27 @@ function describeNotification(notification: FeedNotification): {
         icon: <GraduationCap />,
         url: notification.data.url,
       };
+    case "enrollment-granted":
+      return {
+        title: `You're enrolled in ${notification.data.courseTitle}`,
+        body: "Start watching whenever you like",
+        icon: <GraduationCap />,
+        url: notification.data.url,
+      };
+    case "enrollment-ended":
+      return {
+        title: `Your Enrollment in ${notification.data.courseTitle} has ended`,
+        body: "Your progress is kept",
+        icon: <GraduationCap />,
+        url: notification.data.url,
+      };
+    case "enrollment-lapsed":
+      return {
+        title: `${actorName} no longer has an Enrollment in ${notification.data.courseTitle}`,
+        body: "Their progress is kept",
+        icon: <GraduationCap />,
+        url: notification.data.url,
+      };
     case "refund-requested":
       return {
         title: "We're reviewing your Refund Request",

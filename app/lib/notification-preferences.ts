@@ -7,6 +7,7 @@ export const NOTIFICATION_CATEGORIES = [
   "refundRequestUpdates",
   "seatClaims",
   "enrollments",
+  "studentEnrollments",
   "discussionQuestions",
   "openRefundRequests",
   "discussionReplies",
@@ -34,6 +35,7 @@ export const DEFAULT_FEED_PREFERENCES: FeedPreferences = {
   refundRequestUpdates: true,
   seatClaims: true,
   enrollments: false,
+  studentEnrollments: true,
   discussionQuestions: true,
   openRefundRequests: true,
   discussionReplies: true,
@@ -53,7 +55,12 @@ export const NOTIFICATION_CATEGORY_LABELS: Record<
   },
   enrollments: {
     label: "Enrollments",
-    description: "When a Student enrolls on one of your courses.",
+    description:
+      "When a Student enrolls on, or lapses from, one of your courses.",
+  },
+  studentEnrollments: {
+    label: "Your Enrollments",
+    description: "When you are granted an Enrollment, or it ends.",
   },
   discussionQuestions: {
     label: "Discussion Questions",

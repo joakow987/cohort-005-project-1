@@ -145,6 +145,7 @@ export function visibleNotificationCategories(
     refundRequestUpdates: hasPurchase,
     seatClaims: isTeamAdmin,
     enrollments: ownsCourse,
+    studentEnrollments: true,
     discussionQuestions: ownsCourse,
     openRefundRequests: isPlatformAdmin,
     discussionReplies: true,

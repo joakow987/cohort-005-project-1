@@ -113,13 +113,16 @@ describe("enrolling a Student", () => {
 
     // The Instructor hears about the re-enrolment too, as a new Enrollment.
     if (!reEnrolled.ok) throw new Error(reEnrolled.error);
-    expect(notifications.sent).toHaveLength(2);
-    expect(notifications.sent[1]).toMatchObject({
+    const newEnrollments = notifications.sent.filter(
+      (n) => n.kind === "new-enrollment"
+    );
+    expect(newEnrollments).toHaveLength(2);
+    expect(newEnrollments[1]).toMatchObject({
       kind: "new-enrollment",
       recipient: { id: base.instructor.id },
       idempotencyKey: `enrollment:${reEnrolled.enrollment.id}`,
     });
-    const [first, second] = notifications.sent.map((n) => n.idempotencyKey);
+    const [first, second] = newEnrollments.map((n) => n.idempotencyKey);
     expect(first).not.toBe(second);
   });
 });
@@ -135,7 +138,9 @@ describe("the new Enrollment Notification", () => {
     );
     if (!result.ok) throw new Error(result.error);
 
-    expect(notifications.sent).toEqual([
+    expect(
+      notifications.sent.filter((n) => n.kind === "new-enrollment")
+    ).toEqual([
       {
         kind: "new-enrollment",
         recipient: {
@@ -192,5 +197,48 @@ describe("the new Enrollment Notification", () => {
       "Knock is down"
     );
     consoleError.mockRestore();
+  });
+});
+
+describe("the Enrollment granted Notification to the Student", () => {
+  it("tells the Student they were granted an Enrollment, naming the course", async () => {
+    await enrollStudent(db, base.user.id, base.course.id, NOW, notifications);
+
+    expect(
+      notifications.sent.filter((n) => n.kind === "enrollment-granted")
+    ).toEqual([
+      expect.objectContaining({
+        kind: "enrollment-granted",
+        recipient: expect.objectContaining({ id: base.user.id }),
+        data: {
+          courseId: base.course.id,
+          courseTitle: "Test Course",
+          url: "/courses/test-course",
+        },
+      }),
+    ]);
+  });
+
+  it("emails the Student once that they can start the course", async () => {
+    const result = await enrollStudent(
+      db,
+      base.user.id,
+      base.course.id,
+      NOW,
+      notifications
+    );
+
+    if (!result.ok) throw new Error(result.error);
+    expect(result.email.to).toBe("test@example.com");
+    expect(result.email.subject).toBe("You're enrolled in Test Course");
+  });
+
+  it("is not sent when the Enrollment is refused", async () => {
+    await enrollStudent(db, base.user.id, base.course.id, NOW, notifications);
+    notifications.sent.length = 0;
+
+    await enrollStudent(db, base.user.id, base.course.id, NOW, notifications);
+
+    expect(notifications.sent).toEqual([]);
   });
 });

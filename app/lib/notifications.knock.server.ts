@@ -40,6 +40,15 @@ const WORKFLOWS: Record<
   },
   "seat-claimed": { key: "seat-claimed", category: "seatClaims" },
   "new-enrollment": { key: "new-enrollment", category: "enrollments" },
+  "enrollment-granted": {
+    key: "enrollment-granted",
+    category: "studentEnrollments",
+  },
+  "enrollment-ended": {
+    key: "enrollment-ended",
+    category: "studentEnrollments",
+  },
+  "enrollment-lapsed": { key: "enrollment-lapsed", category: "enrollments" },
   "refund-requested": {
     key: "refund-requested",
     category: "refundRequestUpdates",
@@ -63,6 +72,7 @@ const CATEGORY_KEYS: Record<NotificationCategory, string> = {
   refundRequestUpdates: "refund-request-updates",
   seatClaims: "seat-claims",
   enrollments: "enrollments",
+  studentEnrollments: "student-enrollments",
   discussionQuestions: "discussion-questions",
   openRefundRequests: "open-refund-requests",
   discussionReplies: "discussion-replies",
