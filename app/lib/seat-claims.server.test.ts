@@ -254,6 +254,21 @@ describe("the Seat claim Notification", () => {
     ]);
   });
 
+  it("emails the Team Admin once for the claim, with the Seats left", async () => {
+    const { seats } = buySeats(3);
+
+    const result = await claimSeat(db, seats[0].code, base.user.id, "GB", NOW, notifications);
+
+    expect(result).toMatchObject({
+      ok: true,
+      email: {
+        to: "tess@example.com",
+        subject: expect.stringContaining(base.course.title),
+        body: expect.stringContaining("2 Seats left"),
+      },
+    });
+  });
+
   it("sends nothing for a Seat on hold", async () => {
     const { purchase, seats } = buySeats(2);
     raise(purchase.id);
