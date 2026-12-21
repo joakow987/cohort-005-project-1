@@ -426,7 +426,7 @@ export async function raiseRefundRequest(
           courseTitle: course.title,
           amount: formatPrice(purchase.amountPaid),
           reason,
-          url: "/admin/refunds",
+          url: `/admin/refunds#refund-request-${refundRequest.id}`,
         },
       },
       `refund-request-open:${refundRequest.id}`
