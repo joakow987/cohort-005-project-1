@@ -1,5 +1,5 @@
 import { data } from "react-router";
-import { eq, and } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 import { db as productionDb } from "~/db";
 import {
   UserRole,
@@ -7,6 +7,7 @@ import {
   courses,
   enrollments,
   purchases,
+  coupons,
 } from "~/db/schema";
 import { getCurrentUserId } from "~/lib/session";
 import { resolveCountry as resolveProductionCountry } from "~/lib/country.server";
@@ -64,12 +65,23 @@ export function createAccess({ db, resolveCountry }: AccessDeps) {
     return !!findEnrollment(userId, courseId);
   }
 
+  // The newest individual purchase (no seats attached), the same rule getRefundOffer uses.
   function findPurchase(userId: number, courseId: number) {
-    return db
+    const newestFirst = db
       .select()
       .from(purchases)
       .where(and(eq(purchases.userId, userId), eq(purchases.courseId, courseId)))
-      .get();
+      .orderBy(desc(purchases.createdAt), desc(purchases.id))
+      .all();
+
+    return newestFirst.find(
+      (purchase) =>
+        !db
+          .select()
+          .from(coupons)
+          .where(eq(coupons.purchaseId, purchase.id))
+          .get()
+    );
   }
 
   const SIGNED_OUT: Access = {
