@@ -5,9 +5,9 @@ import { markdown } from "~/lib/text";
 import { UserRole } from "~/db/schema";
 import {
   buildRefundExposure,
-  loadInstructorAnalytics,
+  createInstructorAnalytics,
   type AnalyticsQuery,
-} from "~/lib/instructor-analytics.server";
+} from "../index";
 
 // Pinned so window arithmetic (refund windows, range cut-offs) is repeatable.
 const NOW = new Date("2026-06-15T12:00:00.000Z");
@@ -47,7 +47,7 @@ function query(overrides: Partial<AnalyticsQuery> = {}): AnalyticsQuery {
 }
 
 function load(q: AnalyticsQuery) {
-  return loadInstructorAnalytics({ db, now: NOW }, q);
+  return createInstructorAnalytics(db, () => NOW).load(q);
 }
 
 beforeEach(() => {

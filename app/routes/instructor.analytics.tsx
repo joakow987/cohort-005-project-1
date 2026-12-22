@@ -2,7 +2,6 @@ import { Link, isRouteErrorResponse, useSearchParams } from "react-router";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import type { Route } from "./+types/instructor.analytics";
 import { requireInstructorOrAdmin } from "~/lib/access.server";
-import { db } from "~/db";
 import {
   ANALYTICS_RANGES,
   PLATFORM_FEE_PERCENT,
@@ -11,7 +10,7 @@ import {
   parseAnalyticsRange,
 } from "~/lib/analytics";
 import {
-  loadInstructorAnalytics,
+  instructorAnalytics,
   type CourseCountryRevenue,
   type CourseFunnel,
   type CourseProgressSummary,
@@ -20,7 +19,7 @@ import {
   REFUND_WINDOW_DAYS,
   type RefundExposure,
   type RevenueSeries,
-} from "~/lib/instructor-analytics.server";
+} from "~/modules/instructor-analytics";
 import { countryName } from "~/lib/ppp";
 
 import { Button } from "~/components/ui/button";
@@ -76,16 +75,13 @@ function parseId(value: string | null): number | null {
 export async function loader({ request, url }: Route.LoaderArgs) {
   const { userId, isAdmin } = await requireInstructorOrAdmin(request);
 
-  return loadInstructorAnalytics(
-    { db, now: new Date() },
-    {
-      viewer: { userId, isAdmin },
-      range: parseAnalyticsRange(url.searchParams.get("range")),
-      tab: url.searchParams.get("tab") === "course" ? "course" : "overview",
-      requestedInstructorId: parseId(url.searchParams.get("instructor")),
-      requestedCourseId: parseId(url.searchParams.get("course")),
-    }
-  );
+  return instructorAnalytics.load({
+    viewer: { userId, isAdmin },
+    range: parseAnalyticsRange(url.searchParams.get("range")),
+    tab: url.searchParams.get("tab") === "course" ? "course" : "overview",
+    requestedInstructorId: parseId(url.searchParams.get("instructor")),
+    requestedCourseId: parseId(url.searchParams.get("course")),
+  });
 }
 
 function MoneyCard({
