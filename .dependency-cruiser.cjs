@@ -23,6 +23,14 @@ const R = PACKAGES_ROOT;
  */
 const PACKAGE_INTERNALS = `^${R}/[^/]+/[^/]+/`;
 
+/** Routes whose data a module owns: { route: path regex, module: name }. */
+const ROUTES_WITH_MODULE_DATA = [
+  {
+    route: "^app/routes/instructor\\.analytics\\.tsx$",
+    module: "instructor-analytics",
+  },
+];
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [
@@ -86,14 +94,15 @@ module.exports = {
     //   to:   { path: `^${R}/billing/` },
     // },
 
-    {
-      name: "instructor-analytics-route-no-db",
-      comment:
-        "The instructor analytics route gets its data from the instructor-analytics module, never by querying the database itself.",
+    // A route whose data a module owns asks that module for it, and never
+    // queries the database itself. Add one entry per route.
+    ...ROUTES_WITH_MODULE_DATA.map(({ route, module }) => ({
+      name: `${module}-route-no-db`,
+      comment: `The route gets its data from the ${module} module, never by querying the database itself.`,
       severity: "error",
-      from: { path: "^app/routes/instructor\\.analytics\\.tsx$" },
+      from: { path: route },
       to: { path: ["^app/db/", "^node_modules/(drizzle-orm|better-sqlite3)/"] },
-    },
+    })),
   ],
   options: {
     doNotFollow: { path: "node_modules" },
