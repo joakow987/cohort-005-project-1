@@ -200,12 +200,67 @@ export function createAccess({ db, resolveCountry }: AccessDeps) {
     return { userId, user, isAdmin: user.role === UserRole.Admin };
   }
 
+  /**
+   * Throws unless the user is a Platform Admin. Signed-out requests get 401.
+   */
+  async function requireAdmin(request: Request) {
+    const userId = await requireUserId(request);
+    const user = getUserById(userId);
+
+    if (!user || user.role !== UserRole.Admin) {
+      throw data("Only Platform Admins can access this page.", { status: 403 });
+    }
+
+    return { userId, user };
+  }
+
+  /**
+   * Throws unless the user is an instructor. Admins are rejected too.
+   */
+  async function requireInstructor(request: Request) {
+    const userId = await requireUserId(request);
+    const user = getUserById(userId);
+
+    if (!user || user.role !== UserRole.Instructor) {
+      throw data("Only instructors can access this page.", { status: 403 });
+    }
+
+    return { userId, user };
+  }
+
+  /**
+   * Throws unless the user owns this course or is an admin. Checks role and
+   * ownership only: no enrollment, purchase, or country lookups.
+   */
+  async function requireCourseStaff(request: Request, courseId: number) {
+    const userId = await requireUserId(request);
+    const user = getUserById(userId);
+    const course = getCourseById(courseId);
+    const isAdmin = user?.role === UserRole.Admin;
+    const isOwningInstructor = course?.instructorId === userId;
+
+    if (!user || !(isAdmin || isOwningInstructor)) {
+      throw data("Only this course's instructor can do that.", { status: 403 });
+    }
+
+    return {
+      userId,
+      user,
+      isAdmin,
+      isOwningInstructor,
+      isCourseStaff: true,
+    };
+  }
+
   return {
     getAccess,
     requireUserId,
     requireContentAccess,
     requireStaff,
     requireInstructorOrAdmin,
+    requireAdmin,
+    requireInstructor,
+    requireCourseStaff,
   };
 }
 
@@ -221,4 +276,7 @@ export const {
   requireContentAccess,
   requireStaff,
   requireInstructorOrAdmin,
+  requireAdmin,
+  requireInstructor,
+  requireCourseStaff,
 } = production;
