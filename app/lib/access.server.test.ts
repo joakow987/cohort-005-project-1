@@ -226,3 +226,165 @@ describe("requireContentAccess", () => {
     });
   });
 });
+
+// ─── Shared guards ───
+
+async function otherInstructor() {
+  return db
+    .insert(schema.users)
+    .values({
+      name: "Other Instructor",
+      email: "other.instructor@example.com",
+      role: UserRole.Instructor,
+    })
+    .returning()
+    .get();
+}
+
+describe("requireAdmin", () => {
+  it("rejects a signed-out visitor with 401", async () => {
+    const thrown = await access
+      .requireAdmin(await requestAs(null))
+      .catch((error: unknown) => error);
+
+    expect(thrown).toMatchObject({
+      data: "Select a user from the DevUI panel.",
+      init: { status: 401 },
+    });
+  });
+
+  it("rejects a student with 403", async () => {
+    const thrown = await access
+      .requireAdmin(await requestAs(student.id))
+      .catch((error: unknown) => error);
+
+    expect(thrown).toMatchObject({
+      data: "Only Platform Admins can access this page.",
+      init: { status: 403 },
+    });
+  });
+
+  it("rejects an instructor with 403", async () => {
+    const thrown = await access
+      .requireAdmin(await requestAs(instructor.id))
+      .catch((error: unknown) => error);
+
+    expect(thrown).toMatchObject({ init: { status: 403 } });
+  });
+
+  it("lets an admin through", async () => {
+    const result = await access.requireAdmin(await requestAs(admin.id));
+
+    expect(result.userId).toBe(admin.id);
+    expect(result.user.role).toBe(UserRole.Admin);
+  });
+});
+
+describe("requireInstructor", () => {
+  it("rejects a signed-out visitor with 401", async () => {
+    const thrown = await access
+      .requireInstructor(await requestAs(null))
+      .catch((error: unknown) => error);
+
+    expect(thrown).toMatchObject({
+      data: "Select a user from the DevUI panel.",
+      init: { status: 401 },
+    });
+  });
+
+  it("rejects a student with 403", async () => {
+    const thrown = await access
+      .requireInstructor(await requestAs(student.id))
+      .catch((error: unknown) => error);
+
+    expect(thrown).toMatchObject({
+      data: "Only instructors can access this page.",
+      init: { status: 403 },
+    });
+  });
+
+  it("rejects an admin with 403", async () => {
+    const thrown = await access
+      .requireInstructor(await requestAs(admin.id))
+      .catch((error: unknown) => error);
+
+    expect(thrown).toMatchObject({ init: { status: 403 } });
+  });
+
+  it("lets an instructor through", async () => {
+    const result = await access.requireInstructor(
+      await requestAs(instructor.id)
+    );
+
+    expect(result.userId).toBe(instructor.id);
+  });
+});
+
+describe("requireCourseStaff", () => {
+  it("rejects a signed-out visitor with 401", async () => {
+    const thrown = await access
+      .requireCourseStaff(await requestAs(null), course.id)
+      .catch((error: unknown) => error);
+
+    expect(thrown).toMatchObject({
+      data: "Select a user from the DevUI panel.",
+      init: { status: 401 },
+    });
+  });
+
+  it("rejects a student with 403", async () => {
+    enroll(student.id);
+    const thrown = await access
+      .requireCourseStaff(await requestAs(student.id), course.id)
+      .catch((error: unknown) => error);
+
+    expect(thrown).toMatchObject({
+      data: "Only this course's instructor can do that.",
+      init: { status: 403 },
+    });
+  });
+
+  it("rejects an instructor who does not own the course with 403", async () => {
+    const stranger = await otherInstructor();
+    const thrown = await access
+      .requireCourseStaff(await requestAs(stranger.id), course.id)
+      .catch((error: unknown) => error);
+
+    expect(thrown).toMatchObject({ init: { status: 403 } });
+  });
+
+  it("lets the owning instructor through without an enrollment", async () => {
+    const result = await access.requireCourseStaff(
+      await requestAs(instructor.id),
+      course.id
+    );
+
+    expect(result.isCourseStaff).toBe(true);
+    expect(result.isOwningInstructor).toBe(true);
+  });
+
+  it("lets an admin through on any course", async () => {
+    const result = await access.requireCourseStaff(
+      await requestAs(admin.id),
+      course.id
+    );
+
+    expect(result.isCourseStaff).toBe(true);
+    expect(result.isAdmin).toBe(true);
+  });
+
+  it("does not run the country lookup", async () => {
+    let lookups = 0;
+    access = createAccess({
+      db,
+      resolveCountry: async () => {
+        lookups += 1;
+        return currentCountry;
+      },
+    });
+
+    await access.requireCourseStaff(await requestAs(instructor.id), course.id);
+
+    expect(lookups).toBe(0);
+  });
+});
