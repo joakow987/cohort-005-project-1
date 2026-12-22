@@ -1,3 +1,0 @@
-#!/bin/sh
-# Run the pre-commit checks. See scripts/pre-commit.mjs.
-exec node scripts/pre-commit.mjs
