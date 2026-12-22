@@ -35,6 +35,16 @@ A Student who has lost their Enrollment on a course but still has progress on it
 Seconds of video a Student has actually played in a course: the furthest point reached in each lesson, added up. Not lessons opened.
 _Avoid_: Viewed, Progress
 
+### Access
+
+**Access**:
+The right to read a Course's content, such as lesson bodies and comments. An Enrollment gives a Student Access, unless the country check blocks it. Course Staff always have Access.
+_Avoid_: Enrollment
+
+**Course Staff**:
+The Instructor who owns a Course, and any Platform Admin, for that one Course. Course Staff are exempt from the country check.
+_Avoid_: Staff
+
 ### Discussions
 
 **Discussion Question**:
