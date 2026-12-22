@@ -21,7 +21,9 @@
     "loc": "git ls-files | grep -vE '(lock|.db|_snapshot.json)' | xargs wc -l",
     "lint:boundaries": "depcruise app",
     "lint": "eslint app",
-    "check": "npm run typecheck && npm run lint && npm run lint:boundaries && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run lint:boundaries && npm run test",
+    "precommit": "node scripts/pre-commit.mjs",
+    "prepare": "husky"
   },
   "dependencies": {
     "@hello-pangea/dnd": "^18.0.1",
@@ -61,6 +63,8 @@
     "dependency-cruiser": "^18.6.0",
     "drizzle-kit": "^0.31.4",
     "eslint": "^10.17.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.1",
     "prettier": "^3.8.1",
     "shadcn": "^3.8.4",
     "tailwindcss": "^4.1.13",
@@ -82,5 +86,11 @@
   },
   "overrides": {
     "dompurify": "3.4.17"
+  },
+  "lint-staged": {
+    "*": [
+      "prettier --check --ignore-unknown",
+      "node scripts/check-file-tokens.js"
+    ]
   }
 }
