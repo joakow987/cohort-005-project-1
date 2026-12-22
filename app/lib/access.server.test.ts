@@ -59,14 +59,18 @@ function enroll(userId: number) {
     .run();
 }
 
-function buy(userId: number, country: string | null) {
+function buy(
+  userId: number,
+  country: string | null,
+  createdAt: string = new Date().toISOString()
+) {
   db.insert(schema.purchases)
     .values({
       userId,
       courseId: course.id,
       amountPaid: 4900,
       country,
-      createdAt: new Date().toISOString(),
+      createdAt,
     })
     .run();
 }
@@ -125,6 +129,18 @@ describe("content access", () => {
     expect(result.pppBlocked).toBe(true);
     expect(result.pppBlockedCountry).toBe("US");
     expect(result.canViewContent).toBe(false);
+  });
+
+  it("checks the country against the newest purchase when a student has two", async () => {
+    enroll(student.id);
+    buy(student.id, "IN", "2026-01-01T00:00:00.000Z");
+    buy(student.id, "US", "2026-02-01T00:00:00.000Z");
+    currentCountry = "US";
+
+    const result = await access.getAccess(await requestAs(student.id), course.id);
+
+    expect(result.pppBlocked).toBe(false);
+    expect(result.canViewContent).toBe(true);
   });
 
   it("gives a signed-out visitor no content", async () => {
