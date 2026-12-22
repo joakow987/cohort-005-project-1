@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { data, isRouteErrorResponse } from "react-router";
 import { formatDuration } from "~/lib/utils";
+import { requireCourseStaff } from "~/lib/access.server";
 import { z } from "zod";
 
 const paramsSchema = z.object({
@@ -151,9 +152,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     throw data("Course not found.", { status: 404 });
   }
 
-  if (course.instructorId !== currentUserId && user.role !== UserRole.Admin) {
-    throw data("You can only view your own courses.", { status: 403 });
-  }
+  await requireCourseStaff(request, courseId);
 
   const courseWithDetails = getCourseWithDetails(courseId);
   if (!courseWithDetails) {
