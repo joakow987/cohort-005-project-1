@@ -21,7 +21,9 @@
     "loc": "git ls-files | grep -vE '(lock|.db|_snapshot.json)' | xargs wc -l",
     "lint:boundaries": "depcruise app",
     "lint": "eslint app",
-    "check": "npm run typecheck && npm run lint && npm run lint:boundaries && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run lint:boundaries && npm run test",
+    "precommit": "node scripts/pre-commit.mjs",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@hello-pangea/dnd": "^18.0.1",
