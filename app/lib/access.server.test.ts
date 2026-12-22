@@ -1,0 +1,212 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import { eq } from "drizzle-orm";
+import { createTestDb, seedBaseData, type TestDb } from "~/test/setup";
+import * as schema from "~/db/schema";
+import { UserRole } from "~/db/schema";
+import { setCurrentUserId } from "~/lib/session";
+import { createAccess } from "~/lib/access.server";
+
+// Seam under test: createAccess({ db, resolveCountry }). The database is a
+// real in-memory SQLite database; only the country lookup is stubbed.
+
+let db: TestDb;
+let currentCountry: string | null;
+let access: ReturnType<typeof createAccess>;
+
+let student: typeof schema.users.$inferSelect;
+let instructor: typeof schema.users.$inferSelect;
+let admin: typeof schema.users.$inferSelect;
+let course: typeof schema.courses.$inferSelect;
+
+beforeEach(() => {
+  db = createTestDb();
+  const base = seedBaseData(db);
+  student = base.user;
+  instructor = base.instructor;
+  course = base.course;
+  admin = db
+    .insert(schema.users)
+    .values({
+      name: "Pat Admin",
+      email: "pat.admin@example.com",
+      role: UserRole.Admin,
+    })
+    .returning()
+    .get();
+
+  // A discounted, PPP-enabled course, so the country check can apply.
+  db.update(schema.courses)
+    .set({ price: 4900, pppEnabled: true })
+    .where(eq(schema.courses.id, course.id))
+    .run();
+
+  currentCountry = "US";
+  access = createAccess({
+    db,
+    resolveCountry: async () => currentCountry,
+  });
+});
+
+// ─── Fixtures ───
+
+function enroll(userId: number) {
+  db.insert(schema.enrollments)
+    .values({
+      userId,
+      courseId: course.id,
+      enrolledAt: new Date().toISOString(),
+    })
+    .run();
+}
+
+function buy(userId: number, country: string | null) {
+  db.insert(schema.purchases)
+    .values({
+      userId,
+      courseId: course.id,
+      amountPaid: 4900,
+      country,
+      createdAt: new Date().toISOString(),
+    })
+    .run();
+}
+
+/** A Request carrying a signed session cookie for the user, or none when null. */
+async function requestAs(userId: number | null) {
+  const headers = new Headers();
+  if (userId !== null) {
+    const setCookie = await setCurrentUserId(
+      new Request("http://localhost/"),
+      userId
+    );
+    headers.set("Cookie", setCookie.split(";")[0]);
+  }
+  return new Request(`http://localhost/courses/${course.slug}`, { headers });
+}
+
+// ─── Content access table ───
+
+describe("content access", () => {
+  it("lets an enrolled student read the content", async () => {
+    enroll(student.id);
+    buy(student.id, "US");
+
+    const result = await access.getAccess(await requestAs(student.id), course.id);
+
+    expect(result.enrolled).toBe(true);
+    expect(result.pppBlocked).toBe(false);
+    expect(result.canViewContent).toBe(true);
+  });
+
+  it("lets the course's instructor read the content without enrollment", async () => {
+    const result = await access.getAccess(
+      await requestAs(instructor.id),
+      course.id
+    );
+
+    expect(result.isCourseStaff).toBe(true);
+    expect(result.canViewContent).toBe(true);
+  });
+
+  it("lets an admin read any course as course staff", async () => {
+    const result = await access.getAccess(await requestAs(admin.id), course.id);
+
+    expect(result.isCourseStaff).toBe(true);
+    expect(result.canViewContent).toBe(true);
+  });
+
+  it("blocks an enrolled student whose discounted purchase is from another country", async () => {
+    enroll(student.id);
+    buy(student.id, "IN");
+    currentCountry = "US";
+
+    const result = await access.getAccess(await requestAs(student.id), course.id);
+
+    expect(result.pppBlocked).toBe(true);
+    expect(result.pppBlockedCountry).toBe("US");
+    expect(result.canViewContent).toBe(false);
+  });
+
+  it("gives a signed-out visitor no content", async () => {
+    const result = await access.getAccess(await requestAs(null), course.id);
+
+    expect(result.userId).toBeNull();
+    expect(result.canViewContent).toBe(false);
+  });
+
+  it("gives a non-enrolled student no content", async () => {
+    const result = await access.getAccess(await requestAs(student.id), course.id);
+
+    expect(result.enrolled).toBe(false);
+    expect(result.canViewContent).toBe(false);
+  });
+});
+
+// ─── Decision records ───
+
+describe("ADR 0004: an enrollment is not tied to a purchase", () => {
+  it("gives an enrolled student with no purchase access", async () => {
+    enroll(student.id);
+    currentCountry = "IN";
+
+    const result = await access.getAccess(await requestAs(student.id), course.id);
+
+    expect(result.enrolled).toBe(true);
+    expect(result.canViewContent).toBe(true);
+  });
+});
+
+describe("ADR 0009: course staff are exempt from the country check", () => {
+  it("lets the course's instructor read even when their own discounted purchase is from elsewhere", async () => {
+    enroll(instructor.id);
+    buy(instructor.id, "IN");
+    currentCountry = "US";
+
+    const result = await access.getAccess(
+      await requestAs(instructor.id),
+      course.id
+    );
+
+    expect(result.pppBlocked).toBe(false);
+    expect(result.canViewContent).toBe(true);
+  });
+});
+
+describe("ADR 0012: an unknown country pays full price", () => {
+  it("does not block an enrolled student whose country cannot be determined", async () => {
+    enroll(student.id);
+    buy(student.id, "IN");
+    currentCountry = null;
+
+    const result = await access.getAccess(await requestAs(student.id), course.id);
+
+    expect(result.pppBlocked).toBe(false);
+    expect(result.canViewContent).toBe(true);
+  });
+});
+
+// ─── Guard outcomes ───
+
+describe("requireContentAccess", () => {
+  it("rejects a signed-out visitor with 401", async () => {
+    const thrown = await access
+      .requireContentAccess(await requestAs(null), course.id)
+      .catch((error: unknown) => error);
+
+    expect(thrown).toMatchObject({
+      data: "Select a user from the DevUI panel.",
+      init: { status: 401 },
+    });
+  });
+
+  it("rejects a non-enrolled student with 403", async () => {
+    const thrown = await access
+      .requireContentAccess(await requestAs(student.id), course.id)
+      .catch((error: unknown) => error);
+
+    expect(thrown).toMatchObject({
+      data: "You must be enrolled in this course.",
+      init: { status: 403 },
+    });
+  });
+});
