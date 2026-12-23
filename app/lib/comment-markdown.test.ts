@@ -106,6 +106,46 @@ describe("renderComment", () => {
       expect(html).toContain('target="_blank"');
     });
 
+    it("keeps relative links", async () => {
+      const html = await renderComment(
+        markdown("[lesson](/courses/x/lessons/1)")
+      );
+
+      expect(html).toContain('<a href="/courses/x/lessons/1"');
+      expect(html).toContain(">lesson</a>");
+    });
+
+    it("trims whitespace around a relative link", async () => {
+      const html = await renderComment(markdown("[lesson](< /courses/x >)"));
+
+      expect(html).toContain('href="/courses/x"');
+    });
+
+    it("adds a title attribute only when the link has a title", async () => {
+      const plain = await renderComment(
+        markdown("[docs](https://example.test/a)")
+      );
+      const titled = await renderComment(
+        markdown('[docs](https://example.test/a "Read me")')
+      );
+
+      expect(plain).not.toContain("title=");
+      expect(plain).not.toContain("Stryker");
+      expect(titled).toContain('title="Read me"');
+    });
+
+    it("escapes ampersands and quotes in a link title", async () => {
+      const amp = await renderComment(
+        markdown('[x](https://example.test "it\'s & more")')
+      );
+      const quotes = await renderComment(
+        markdown("[x](https://example.test 'say \"hi\"')")
+      );
+
+      expect(amp).toContain('title="it&#39;s &amp; more"');
+      expect(quotes).toContain('title="say &quot;hi&quot;"');
+    });
+
     it("downgrades a javascript: link to plain text", async () => {
       const html = await renderComment(
         markdown("[click](javascript:alert(1))")
@@ -153,6 +193,77 @@ describe("renderComment", () => {
 
       expect(html).not.toContain("<img");
       expect(html).toContain("tracking");
+    });
+
+    it("renders nothing for an image without alt text", async () => {
+      const html = await renderComment(
+        markdown("![](https://evil.test/px.gif)")
+      );
+
+      expect(html).not.toContain("<img");
+      expect(html).not.toContain("Stryker");
+    });
+  });
+
+  describe("languages", () => {
+    it.each([
+      "typescript",
+      "javascript",
+      "json",
+      "bash",
+      "html",
+      "css",
+      "tsx",
+      "jsx",
+      "sql",
+      "yaml",
+      "markdown",
+      "text",
+      "plaintext",
+    ])("highlights %s with shiki", async (lang) => {
+      const html = await renderComment(markdown("```" + lang + "\nx\n```"));
+
+      expect(html).toContain("shiki");
+    });
+
+    it("uses the github-dark theme", async () => {
+      const html = await renderComment(
+        markdown("```typescript\nconst a = 1;\n```")
+      );
+
+      expect(html).toContain("github-dark");
+    });
+
+    it("colours tokens for the language the author named", async () => {
+      const html = await renderComment(
+        markdown("```typescript\nconst a = 1;\n```")
+      );
+
+      expect(html).toContain("color:#F97583");
+    });
+
+    it.each([
+      ["sql", "SELECT 1;"],
+      ["yaml", "key: value"],
+      ["markdown", "# Title"],
+    ])(
+      "highlights %s rather than falling back to plain text",
+      async (lang, code) => {
+        const named = await renderComment(
+          markdown("```" + lang + "\n" + code + "\n```")
+        );
+        const plain = await renderComment(
+          markdown("```text\n" + code + "\n```")
+        );
+
+        expect(named).not.toBe(plain);
+      }
+    );
+
+    it("highlights an unknown language as plain text", async () => {
+      const html = await renderComment(markdown("```brainfuck\n+++\n```"));
+
+      expect(html).toContain("shiki");
     });
   });
 });
