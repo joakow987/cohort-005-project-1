@@ -24,7 +24,8 @@
     "check": "npm run typecheck && npm run lint && npm run lint:boundaries && npm run test",
     "precommit": "node scripts/pre-commit.mjs",
     "prepare": "husky",
-    "format:check": "biome format ."
+    "format:check": "biome format .",
+    "lint:sql": "oxlint --config .oxlintrc.json ."
   },
   "dependencies": {
     "@hello-pangea/dnd": "^18.0.1",
@@ -67,6 +68,7 @@
     "eslint": "^10.17.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.1",
+    "oxlint": "^1.99.0",
     "prettier": "^3.8.1",
     "shadcn": "^3.8.4",
     "tailwindcss": "^4.1.13",
