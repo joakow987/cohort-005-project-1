@@ -1,14 +1,18 @@
 #!/usr/bin/env node
-// ESLint on staged app/ TypeScript files. Run by .husky/pre-commit after
-// lint-staged, or by hand with `npm run precommit`.
+// Pre-commit checks, run in parallel. Run by .husky/pre-commit, or by hand
+// with `npm run precommit`. Budget: three seconds.
 //
-// Formatting and the token budget are lint-staged's job (see the
-// "lint-staged" key in package.json).
+// Tests are not here: they stay in `npm run check` until the suite fits the
+// budget.
+//
+// lint-staged runs with --no-stash: its checks never write, and stashing would
+// change the working tree under the checks running beside it.
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
 
 const ROOT = process.cwd();
+const bin = (name) => join(ROOT, "node_modules", ".bin", name);
 
 const staged = spawnSync(
   "git",
@@ -18,21 +22,48 @@ const staged = spawnSync(
   .stdout.split("\0")
   .filter(Boolean);
 
-const toLint = staged.filter((f) => /^app\/.*\.(ts|tsx)$/.test(f));
-if (toLint.length === 0) process.exit(0);
+if (staged.length === 0) process.exit(0);
 
-const { status } = spawnSync(
-  join(ROOT, "node_modules", ".bin", "eslint"),
-  toLint,
+const appTs = staged.filter((f) => /^app\/.*\.(ts|tsx)$/.test(f));
+
+const tasks = [
   {
-    stdio: "inherit",
-    cwd: ROOT,
-  }
-);
+    name: "lint-staged",
+    cmd: bin("lint-staged"),
+    args: ["--no-stash", "--no-hide-partially-staged"],
+  },
+  { name: "typecheck", cmd: "npm", args: ["run", "--silent", "typecheck"] },
+  {
+    name: "boundaries",
+    cmd: "npm",
+    args: ["run", "--silent", "lint:boundaries"],
+  },
+];
 
-if (status !== 0) {
+if (appTs.length > 0) {
+  tasks.push({ name: "eslint", cmd: bin("eslint"), args: appTs });
+}
+
+function runTask({ name, cmd, args }) {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, args, { cwd: ROOT });
+    let output = "";
+    child.stdout.on("data", (d) => (output += d));
+    child.stderr.on("data", (d) => (output += d));
+    child.on("close", (code) => resolve({ name, code, output }));
+  });
+}
+
+const results = await Promise.all(tasks.map(runTask));
+const failed = results.filter((r) => r.code !== 0);
+
+for (const { name, output } of failed) {
+  console.error(`✖ ${name} failed:\n${output.trimEnd()}\n`);
+}
+
+if (failed.length > 0) {
   console.error(
-    "\nESLint reported errors in staged files. Fix them, or see CODING_STANDARDS.md.\n"
+    `Commit blocked by ${failed.map((r) => r.name).join(", ")}. Fix the errors above and commit again.`
   );
   process.exit(1);
 }

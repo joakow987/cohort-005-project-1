@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "jsPlugins": ["./oxlint-plugins/no-dynamic-sql-raw.mjs"],
+  "categories": {
+    "correctness": "off"
+  },
+  "rules": {
+    "repo/no-dynamic-sql-raw": "error"
+  }
+}
