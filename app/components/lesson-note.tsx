@@ -15,18 +15,22 @@ import { cn, formatRelativeTime } from "~/lib/utils";
 export function LessonNote({ note }: { note: SavedNote }) {
   const fetcher = useFetcher<{ ok: boolean; error?: string }>();
   const [draft, setDraft] = useState(note?.body ?? "");
+  const [submitted, setSubmitted] = useState<string | null>(null);
   const isSaving = fetcher.state !== "idle";
 
   // The server cleans the body as it saves; take its copy so the editor does
-  // not report the difference as unsaved changes.
+  // not report the difference as unsaved changes. Only when the draft is still
+  // what was sent: anything typed while the save was in flight is kept.
   useEffect(() => {
-    if (note) setDraft(note.body);
+    if (!note) return;
+    setDraft((current) => (current === submitted ? note.body : current));
   }, [note?.updatedAt]);
 
   const { length, max, tooLong, canSave, status } = describeNoteDraft({
     draft,
     saved: note,
-    error: fetcher.data?.error,
+    // An error belongs to the draft that was sent; editing on clears it.
+    error: draft === submitted ? fetcher.data?.error : undefined,
   });
 
   return (
@@ -38,7 +42,11 @@ export function LessonNote({ note }: { note: SavedNote }) {
           description="Jot things down while you watch. Your notes are saved to this lesson and appear on your Saved page."
         />
 
-        <fetcher.Form method="post" className="space-y-2">
+        <fetcher.Form
+          method="post"
+          className="space-y-2"
+          onSubmit={() => setSubmitted(draft)}
+        >
           <input type="hidden" name="intent" value="save-note" />
           <Textarea
             name="body"
